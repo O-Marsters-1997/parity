@@ -63,7 +63,7 @@ func TestRun_prototypeRef(t *testing.T) {
 	gitIn(t, proto, "add", ".")
 	gitIn(t, proto, "commit", "-m", "one")
 	first := gitIn(t, proto, "rev-parse", "HEAD")
-	if err := os.WriteFile(filepath.Join(root, "design", "prototype-ref"), []byte(first+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "design", "prototype-ref"), []byte(first[:8]+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -77,14 +77,14 @@ func TestRun_prototypeRef(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(proto, "home.html"), []byte("<p>2"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	want := "prototype: at " + first + " (dirty), design/prototype-ref names " + first
+	want := "prototype: at " + first + " (dirty), design/prototype-ref names " + first[:8]
 	if out := runIn(t, root, "", ""); !strings.Contains(out, want) {
 		t.Errorf("dirty tree: want %q in:\n%s", want, out)
 	}
 
 	gitIn(t, proto, "commit", "-am", "two")
 	second := gitIn(t, proto, "rev-parse", "HEAD")
-	want = "prototype: at " + second + ", design/prototype-ref names " + first
+	want = "prototype: at " + second + ", design/prototype-ref names " + first[:8]
 	out := runIn(t, root, baseline, "")
 	if !strings.Contains(out, want) {
 		t.Errorf("moved HEAD: want %q in:\n%s", want, out)
@@ -97,9 +97,11 @@ func TestRun_prototypeRef(t *testing.T) {
 
 func TestRun_prototypeNotGit(t *testing.T) {
 	root := t.TempDir()
+	gitIn(t, root, "init")
 	if err := os.MkdirAll(filepath.Join(root, "design", "prototype"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	gitIn(t, root, "commit", "--allow-empty", "-m", "app")
 	if err := os.WriteFile(filepath.Join(root, "design", "prototype-ref"), []byte("abc\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
