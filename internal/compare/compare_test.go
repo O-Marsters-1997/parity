@@ -142,6 +142,43 @@ func TestCompare_differentTagsSkipBoxAndDisplay(t *testing.T) {
 	}
 }
 
+func TestCompare_pairsByPosition(t *testing.T) {
+	node := func(top float64, rel bool) compare.Node {
+		n := compare.Node{Found: true, Props: props{compare.PropTop: fmt.Sprintf("%gpx", top), compare.PropWidth: fmt.Sprintf("%gpx", top)}}
+		if rel {
+			n.Rel = &compare.Offset{Top: top}
+		}
+		return n
+	}
+	snapOf := func(rel bool, tops ...float64) compare.Snapshot {
+		var ns []compare.Node
+		for _, top := range tops {
+			ns = append(ns, node(top, rel))
+		}
+		return compare.Snapshot{Nodes: map[string]compare.Node{"x": ns[0]}, Instances: map[string][]compare.Node{"x": ns}}
+	}
+	tests := []struct {
+		name        string
+		app, proto  compare.Snapshot
+		wantMissing []string
+	}{
+		{"extra app instance leaves the first unpaired", snapOf(true, 0, 40, 80), snapOf(true, 40, 80), []string{`x in "" (app 1, prototype 0)`}},
+		{"reordered with offsets", snapOf(true, 80, 0, 40), snapOf(true, 0, 40, 80), nil},
+		{"reordered without offsets", snapOf(false, 80, 0, 40), snapOf(false, 0, 40, 80), nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := compare.Compare("s", 1440, tt.app, tt.proto, nil)
+			if len(got.Mismatches) != 0 {
+				t.Errorf("Mismatches = %+v, want none", got.Mismatches)
+			}
+			if diff := cmp.Diff(tt.wantMissing, got.Missing); diff != "" {
+				t.Errorf("Missing (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestCompare_contextDiffers(t *testing.T) {
 	node := func(ctx, width string) compare.Node {
 		return compare.Node{Found: true, Context: ctx, Props: props{compare.PropWidth: width}}
