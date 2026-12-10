@@ -40,6 +40,30 @@ func TestCompare(t *testing.T) {
 	}
 }
 
+func TestCompare_perInstanceMiss(t *testing.T) {
+	before := check.PairBaseline{Lines: []check.Line{{Class: "missing", Element: "glyph", Context: "default@800", Instance: "tbl", Prototype: 8}}, Causes: 1}
+	var after []check.Line
+	for range 8 {
+		after = append(after, check.Line{Class: "mismatch", Element: "glyph", Property: "width", Context: "default@800"})
+	}
+	d := check.Compare(before, check.PairBaseline{Lines: after, Causes: 1}, false)
+	if d.Converted != 8 || d.Added != 0 {
+		t.Errorf("Compare = %s, want converted 8, added 0", d)
+	}
+}
+
+func TestCompare_partialConversion(t *testing.T) {
+	before := check.PairBaseline{Lines: []check.Line{{Class: "missing", Element: "glyph", Context: "default@800", Instance: "tbl", Prototype: 8}}, Causes: 1}
+	after := check.PairBaseline{Lines: []check.Line{
+		{Class: "mismatch", Element: "glyph", Property: "width", Context: "default@800"},
+		{Class: "mismatch", Element: "glyph", Property: "width", Context: "default@800"},
+	}, Causes: 1}
+	d := check.Compare(before, after, false)
+	if d.Converted != 2 || d.Added != 0 || d.Resolved != 6 {
+		t.Errorf("Compare = %s, want converted 2, added 0, resolved 6", d)
+	}
+}
+
 func TestBaseline_roundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "b.json")
 	want := check.Baseline{Version: "v1", Pairs: map[string]check.PairBaseline{"home": {Lines: []check.Line{{Class: "missing", Element: "row"}}, Causes: 1}}}

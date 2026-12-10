@@ -99,9 +99,23 @@ func TestCompare_missingAndWarnings(t *testing.T) {
 	app := compare.Snapshot{Nodes: map[string]compare.Node{"a": {Found: true}, "b": {}}, Unmapped: []compare.Candidate{{Selector: "u", Text: "t"}}, Unserved: []string{"/api/x"}}
 	prot := compare.Snapshot{Nodes: map[string]compare.Node{"a": {}, "c": {Found: true}}, Unmapped: []compare.Candidate{{Selector: "cls"}}}
 	got := compare.Compare("s", 390, app, prot, nil)
-	want := compare.Result{Missing: []string{"a", "b", "c"}, UnmappedApp: []string{"u"}, UnmappedPrototype: []string{"cls"}, Unserved: []string{"/api/x"}, TextShare: 1}
+	want := compare.Result{Missing: []compare.Miss{{Element: "a"}, {Element: "b"}, {Element: "c"}}, UnmappedApp: []string{"u"}, UnmappedPrototype: []string{"cls"}, Unserved: []string{"/api/x"}, TextShare: 1}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("(-want +got):\n%s", diff)
+	}
+}
+
+func TestCompare_contextMiss(t *testing.T) {
+	nodes := map[string]compare.Node{"glyph": {Found: true}}
+	app := compare.Snapshot{Nodes: nodes, Instances: map[string][]compare.Node{"glyph": {{Found: true, Context: "a"}}}}
+	prot := compare.Snapshot{Nodes: nodes, Instances: map[string][]compare.Node{"glyph": {{Found: true, Context: "a"}, {Found: true, Context: "tbl"}}}}
+	got := compare.Compare("s", 390, app, prot, nil).Missing
+	want := []compare.Miss{{Element: "glyph", Context: "tbl", Prototype: 1}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Missing (-want +got):\n%s", diff)
+	}
+	if s := got[0].String(); s != `glyph in "tbl" (app 0, prototype 1)` {
+		t.Errorf("String() = %q", s)
 	}
 }
 
