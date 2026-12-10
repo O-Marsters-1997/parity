@@ -3,6 +3,7 @@ package check
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"iter"
@@ -32,23 +33,24 @@ type Measurer interface {
 
 const (
 	ExitPass     = 0
-	ExitMismatch = 1 // any mismatch, missing element or unserved URL
+	ExitMismatch = 1 // any mismatch, missing element or unserved URL; with FailOnRegression, a regressed pair
 	ExitSetup    = 2 // app not answering at app_url, bad manifest, fixture command failed
 )
 
 type Options struct {
-	Root          string
-	Manifest      manifest.Manifest
-	Pair          string
-	Width         int
-	Measurer      Measurer
-	Shooter       Shooter
-	State         string
-	Summary       bool // print per-pair counts instead of every line
-	Version       string
-	Baseline      string
-	WriteBaseline string
-	Out           io.Writer
+	Root             string
+	Manifest         manifest.Manifest
+	Pair             string
+	Width            int
+	Measurer         Measurer
+	Shooter          Shooter
+	State            string
+	Summary          bool // print per-pair counts instead of every line
+	Version          string
+	Baseline         string
+	WriteBaseline    string
+	FailOnRegression bool
+	Out              io.Writer
 }
 
 var componentRE = regexp.MustCompile(`data-component="([^"]+)"`)
@@ -136,6 +138,9 @@ func cells(p manifest.Pair, widths []int, only int) iter.Seq2[manifest.State, in
 }
 
 func Run(ctx context.Context, o Options) (int, error) {
+	if o.FailOnRegression && o.Baseline == "" {
+		return ExitSetup, errors.New("--fail-on-regression needs --baseline")
+	}
 	pairs, appURL, fixtures, err := prepare(ctx, o)
 	if err != nil {
 		return ExitSetup, err
@@ -194,14 +199,15 @@ func MeasureDefault(ctx context.Context, o Options) (app, proto compare.Snapshot
 }
 
 type report struct {
-	o        Options
-	failed   bool
-	seen     map[string]bool
-	data     []string
-	warnings []string
-	pairs    []*pairStats
-	cur      *pairStats
-	old      *Baseline
+	o         Options
+	failed    bool
+	regressed bool
+	seen      map[string]bool
+	data      []string
+	warnings  []string
+	pairs     []*pairStats
+	cur       *pairStats
+	old       *Baseline
 }
 
 type pairStats struct {
@@ -471,7 +477,11 @@ func (r *report) finish() (int, error) {
 			return ExitSetup, fmt.Errorf("write report: %w", err)
 		}
 	}
-	if r.failed {
+	failed := r.failed
+	if r.o.FailOnRegression {
+		failed = r.regressed
+	}
+	if failed {
 		return ExitMismatch, nil
 	}
 	return ExitPass, nil
