@@ -19,5 +19,5 @@ The CLI measures and the `/design-sync` skill decides ([ADR 0001](docs/adr/0001-
 ## Working here
 
 - `just ci` before pushing. Never push to `main`.
-- Browser tests need `just install-browser`, which fails on a clean machine until #2 is fixed.
+- Browser tests need `just install-browser` once.
 - Layer rules: [workflow](docs/agents/base.md), [Go](docs/agents/go.md), [CLI and release](docs/agents/go-cli.md).
