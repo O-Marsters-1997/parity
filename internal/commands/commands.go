@@ -28,6 +28,7 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 			&cli.StringFlag{Name: "write-baseline", Usage: "write this run's lines and causes to this JSON file"},
 			&cli.StringFlag{Name: "baseline", Usage: "after the report, print each pair's verdict against a --write-baseline file"},
 			&cli.BoolFlag{Name: "fail-on-regression", Usage: "exit 1 only for a regressed pair, a data-mismatch or a failing pair with no baseline; needs --baseline"},
+			&cli.BoolFlag{Name: "json", Usage: "print one JSON report (exit code, and per pair its counts, causes, lines and baseline verdict) instead of text"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			root, mf, err := load(cmd)
@@ -40,6 +41,7 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 				Baseline:         cmd.String("baseline"),
 				WriteBaseline:    cmd.String("write-baseline"),
 				FailOnRegression: cmd.Bool("fail-on-regression"),
+				JSON:             cmd.Bool("json"),
 				Root:             root,
 				Manifest:         mf,
 				Pair:             cmd.String("pair"),

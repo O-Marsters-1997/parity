@@ -1,0 +1,57 @@
+package check
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+type Report struct {
+	Exit  int          `json:"exit"`
+	Pairs []PairReport `json:"pairs"`
+}
+
+type PairReport struct {
+	ID       string   `json:"id"`
+	Failed   bool     `json:"failed"`
+	Counts   Counts   `json:"counts"`
+	Causes   []string `json:"causes"`
+	Lines    []Line   `json:"lines"`
+	Baseline *Delta   `json:"baseline,omitempty"`
+}
+
+type Counts struct {
+	Mismatches   int `json:"mismatches"`
+	Missing      int `json:"missing"`
+	Unmapped     int `json:"unmapped"`
+	Unserved     int `json:"unserved"`
+	DataMismatch int `json:"data_mismatch"`
+	Stale        int `json:"stale"`
+}
+
+func (r *report) writeJSON(exit int) error {
+	rep := Report{Exit: exit, Pairs: make([]PairReport, len(r.pairs))}
+	for i, s := range r.pairs {
+		causes := s.causes()
+		described := make([]string, len(causes))
+		for j, c := range causes {
+			described[j] = describe(c)
+		}
+		rep.Pairs[i] = PairReport{
+			ID:     s.id,
+			Failed: s.failed,
+			Counts: Counts{
+				Mismatches: s.mismatches, Missing: s.missing, Unmapped: s.unmapped,
+				Unserved: s.unserved, DataMismatch: s.data, Stale: s.stale,
+			},
+			Causes:   described,
+			Lines:    s.baseline().Lines,
+			Baseline: s.delta,
+		}
+	}
+	enc := json.NewEncoder(r.o.Out)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(rep); err != nil {
+		return fmt.Errorf("write report: %w", err)
+	}
+	return nil
+}

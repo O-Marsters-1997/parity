@@ -66,11 +66,14 @@ func WriteBaseline(path string, b Baseline) error {
 // Delta compares one pair's lines before and after. A missing line whose
 // element and context now report a mismatch is converted, not new.
 type Delta struct {
-	Before, After           int
-	CausesBefore, CausesNow int
-	Converted               int
-	Added, Resolved         int
-	Verdict                 Verdict
+	Before       int     `json:"lines_before"`
+	After        int     `json:"lines_after"`
+	CausesBefore int     `json:"causes_before"`
+	CausesNow    int     `json:"causes_now"`
+	Converted    int     `json:"converted"`
+	Added        int     `json:"added"`
+	Resolved     int     `json:"resolved"`
+	Verdict      Verdict `json:"verdict"`
 }
 
 func Compare(before, after PairBaseline, clean bool) Delta {
@@ -174,6 +177,7 @@ func (r *report) baselineLines() ([]string, error) {
 			continue
 		}
 		d := Compare(before, b.Pairs[s.id], !s.failed)
+		s.delta = &d
 		r.regressed = r.regressed || d.Verdict == VerdictRegressed || s.data > 0
 		out = append(out, fmt.Sprintf("%s: %s: %s", s.id, d.Verdict, d))
 	}

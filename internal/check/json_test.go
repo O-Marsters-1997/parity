@@ -1,0 +1,45 @@
+package check_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"path/filepath"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
+
+	"github.com/O-Marsters-1997/parity/internal/check"
+)
+
+func TestRun_json(t *testing.T) {
+	run := homePairRunner(t)
+	baseline := filepath.Join(t.TempDir(), "home.json")
+	if _, err := run(button("40px", "20px"), check.Options{WriteBaseline: baseline}); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	code, err := run(button("40px", "20px"), check.Options{JSON: true, Baseline: baseline, Out: &out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got check.Report
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("decode %q: %v", out.String(), err)
+	}
+
+	want := check.Report{Exit: check.ExitMismatch, Pairs: []check.PairReport{{
+		ID:       "home",
+		Failed:   true,
+		Counts:   check.Counts{Mismatches: 1},
+		Lines:    []check.Line{{Class: "mismatch", Element: "btn", Property: "width", Context: "default@800"}},
+		Baseline: &check.Delta{Before: 1, After: 1, CausesBefore: 1, CausesNow: 1, Verdict: check.VerdictStalled},
+	}}}
+	if diff := cmp.Diff(want, got, cmpopts.IgnoreFields(check.PairReport{}, "Causes")); diff != "" {
+		t.Errorf("Run JSON report mismatch (-want +got):\n%s", diff)
+	}
+	if code != check.ExitMismatch || len(got.Pairs) != 1 || len(got.Pairs[0].Causes) != 1 {
+		t.Errorf("Run = %d with causes %v, want %d and one cause", code, got.Pairs, check.ExitMismatch)
+	}
+}
