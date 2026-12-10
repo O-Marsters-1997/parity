@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "skills": {
+    "go-idiomatic": {
+      "source": "O-Marsters-1997/my-claude-code",
+      "sourceType": "github",
+      "skillPath": "skills/code/go-idiomatic/SKILL.md",
+      "computedHash": "9ec0e7d232a8c9686c93663d0c8c226adbb321b12762cb90de82070ddeb1f54c"
+    },
+    "go-testing": {
+      "source": "O-Marsters-1997/my-claude-code",
+      "sourceType": "github",
+      "skillPath": "skills/code/go-testing/SKILL.md",
+      "computedHash": "f5eff77244413d57cef84699be8ba456ad215298c04adfa03d7edb4d9f385548"
+    }
+  }
+}

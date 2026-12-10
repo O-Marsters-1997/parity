@@ -1,0 +1,48 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - misspell
+    - exhaustive
+    - forbidigo
+    - depguard
+  settings:
+    exhaustive:
+      default-signifies-exhaustive: true
+    forbidigo:
+      forbid:
+        - pattern: ^reflect\.DeepEqual$
+          msg: use go-cmp (cmp.Diff) in tests
+        - pattern: ^time\.Sleep$
+          msg: wait on a condition or channel instead of sleeping in tests
+    depguard:
+      rules:
+        main:
+          deny:
+            - pkg: io/ioutil
+              desc: deprecated, use io and os
+            - pkg: github.com/pkg/errors
+              desc: use fmt.Errorf with %w
+  exclusions:
+    rules:
+      - path-except: _test\.go
+        linters:
+          - forbidigo
+
+formatters:
+  enable:
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/O-Marsters-1997/parity
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

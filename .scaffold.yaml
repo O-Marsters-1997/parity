@@ -1,0 +1,11 @@
+catalog: none
+layers:
+    - base
+    - go
+    - go/cli
+answers:
+    bin: parity
+    module: github.com/O-Marsters-1997/parity
+skills:
+    - go-idiomatic
+    - go-testing

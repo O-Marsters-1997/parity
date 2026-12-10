@@ -1,0 +1,5 @@
+exec parity hello
+stdout 'hello from e2e'
+
+exec parity --version
+stdout 'dev'

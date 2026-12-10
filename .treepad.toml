@@ -1,0 +1,6 @@
+[sync]
+files = [
+  ".env*",
+  ".claude/settings.local.json",
+  ".agents/",
+]
