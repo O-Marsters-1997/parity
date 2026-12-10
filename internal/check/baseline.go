@@ -30,7 +30,6 @@ type Line struct {
 	Context  string `json:"context,omitempty"`
 
 	Instance  string `json:"instance,omitempty"`
-	App       int    `json:"app,omitempty"`
 	Prototype int    `json:"prototype,omitempty"`
 }
 
@@ -83,18 +82,26 @@ func Compare(before, after PairBaseline, clean bool) Delta {
 		CausesBefore: before.Causes, CausesNow: after.Causes,
 	}
 	type site struct{ element, context string }
-	wasMissing := map[site]bool{}
+	missingUnits := map[site]int{}
+	mismatchBefore, mismatchAfter := map[site]int{}, map[site]int{}
 	for _, l := range before.Lines {
-		if l.Class == classMissing {
-			wasMissing[site{l.Element, l.Context}] = true
+		s := site{l.Element, l.Context}
+		switch l.Class {
+		case classMissing:
+			missingUnits[s] += max(1, l.Prototype)
+		case classMismatch:
+			mismatchBefore[s]++
 		}
 	}
-	converted := map[site]bool{}
 	for _, l := range after.Lines {
-		s := site{l.Element, l.Context}
-		if l.Class == classMismatch && wasMissing[s] {
-			converted[s] = true
+		if l.Class == classMismatch {
+			mismatchAfter[site{l.Element, l.Context}]++
 		}
+	}
+	converted := map[site]int{}
+	for s, units := range missingUnits {
+		converted[s] = min(units, max(0, mismatchAfter[s]-mismatchBefore[s]))
+		d.Converted += converted[s]
 	}
 	count := func(ls []Line) map[Line]int {
 		m := map[Line]int{}
@@ -104,18 +111,26 @@ func Compare(before, after PairBaseline, clean bool) Delta {
 		return m
 	}
 	was, now := count(before.Lines), count(after.Lines)
+	added, resolved := map[site]int{}, map[site]int{}
 	for l, n := range now {
-		if l.Class == classMismatch && converted[site{l.Element, l.Context}] {
-			continue
+		if l.Class == classMismatch {
+			added[site{l.Element, l.Context}] += max(0, n-was[l])
+		} else {
+			d.Added += max(0, n-was[l])
 		}
-		d.Added += max(0, n-was[l])
 	}
 	for l, n := range was {
-		if l.Class == classMissing && converted[site{l.Element, l.Context}] {
-			d.Converted += n * max(1, l.Prototype)
-			continue
+		if l.Class == classMissing {
+			resolved[site{l.Element, l.Context}] += max(1, l.Prototype) * max(0, n-now[l])
+		} else {
+			d.Resolved += max(0, n-now[l])
 		}
-		d.Resolved += max(0, n-now[l])
+	}
+	for s, n := range added {
+		d.Added += n - converted[s]
+	}
+	for s, n := range resolved {
+		d.Resolved += max(0, n-converted[s])
 	}
 	switch {
 	case clean:
