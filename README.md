@@ -23,6 +23,11 @@ go run github.com/playwright-community/playwright-go/cmd/playwright@v0.5700.1 in
 
 From a clone, `just install-browser` does the same.
 
+> [!WARNING]
+> This install currently fails on a machine without a cached driver: the CDN that served
+> Playwright 1.57.0's driver is gone. [#2](https://github.com/O-Marsters-1997/parity/issues/2)
+> tracks the fix.
+
 ## Usage
 
 Run it from the root of the app's repo, with the app's dev server running:

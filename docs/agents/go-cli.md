@@ -15,8 +15,8 @@ skills call `parity check|shots|direction|tokens`. `e2e/tests/commands.txtar` pi
 ## e2e
 
 Scripts in `e2e/tests/*.txtar` run the binary built with `-tags=e2e`. They cover what needs no
-browser. `internal/browser` tests drive real Chromium (`just install-browser`); the rest of
-`internal/` uses a fake `Measurer` and `Shooter`.
+browser. `internal/browser` tests drive real Chromium (`just install-browser`) and CI skips them
+until #2; the rest of `internal/` uses a fake `Measurer` and `Shooter`.
 
 ## Release
 
