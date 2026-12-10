@@ -259,6 +259,7 @@ func (r *report) pair(ctx context.Context, p manifest.Pair, appURL string, fx fi
 			r.warn(true, &r.cur.missing, "missing %s %s", name, where)
 		}
 		for _, c := range res.ContextDiffs {
+			r.cur.keys = append(r.cur.keys, Line{Class: classContext, Element: c, Context: fmt.Sprintf("%s@%d", st.Name, w)})
 			r.warn(true, &r.cur.missing, "context differs: %s %s", c, where)
 		}
 		for _, u := range res.Unserved {

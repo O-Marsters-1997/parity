@@ -126,3 +126,66 @@ func TestRun_pairsRepeatedInstancesByContext(t *testing.T) {
 		})
 	}
 }
+
+func TestRun_contextDiffsEnterBaseline(t *testing.T) {
+	const style = `<style>*{margin:0} div{position:absolute;top:0;left:100px;width:200px;height:100px}</style>`
+	const inRail, outside = "position:absolute;top:10px;left:0;width:80px;height:40px", "position:absolute;top:10px;left:100px;width:80px;height:40px"
+	elements := []manifest.Element{
+		{Name: "rail", Prototype: ".rail", App: `[data-component="Rail"]`},
+		{Name: "btn", Prototype: ".btn", App: `[data-component="Button"]`},
+	}
+	appRail := `<div data-component="Rail"><button data-component="Button" style="` + inRail + `">Go</button></div>`
+	protoRail := `<div class="rail"><button class="btn" style="` + inRail + `">Go</button></div>`
+	protoTop := `<div class="rail"></div><button class="btn" style="` + outside + `">Go</button>`
+
+	root := t.TempDir()
+	proto := filepath.Join(root, "design", "prototype")
+	if err := os.MkdirAll(proto, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c := &browser.Chromium{}
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	run := func(app, protoHTML, write, read string) string {
+		t.Helper()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, app)
+		}))
+		defer srv.Close()
+		if err := os.WriteFile(filepath.Join(proto, "home.html"), []byte(protoHTML), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var out strings.Builder
+		if _, err := check.Run(context.Background(), check.Options{
+			Root: root, Pair: "home", Measurer: c, Out: &out, WriteBaseline: write, Baseline: read,
+			Manifest: manifest.Manifest{
+				Parity: manifest.Settings{Prototype: "design/prototype", AppURL: srv.URL, Widths: []int{800}},
+				Pairs:  []manifest.Pair{{ID: "home", Prototype: "home.html", Elements: elements}},
+			},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+
+	withLine := filepath.Join(root, "with.json")
+	run(style+appRail, style+protoTop, withLine, "")
+	data, err := os.ReadFile(withLine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"class": "context"`) {
+		t.Fatalf("baseline lacks the context line:\n%s", data)
+	}
+	if out := run(style+appRail, style+protoRail, "", withLine); !strings.Contains(out, "resolved 1") {
+		t.Errorf("line gone: want resolved 1:\n%s", out)
+	}
+	cleanLine := filepath.Join(root, "clean.json")
+	run(style+appRail, style+protoRail, cleanLine, "")
+	if out := run(style+appRail, style+protoTop, "", cleanLine); !strings.Contains(out, "added 1") {
+		t.Errorf("line appeared: want added 1:\n%s", out)
+	}
+}

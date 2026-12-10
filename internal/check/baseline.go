@@ -20,6 +20,7 @@ const (
 const (
 	classMismatch = "mismatch"
 	classMissing  = "missing"
+	classContext  = "context"
 	classUnmapped = "unmapped"
 )
 
