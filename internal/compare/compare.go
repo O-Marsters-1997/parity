@@ -65,9 +65,22 @@ type Mismatch struct {
 	Within    string // mapped ancestor whose shift explains a top or left mismatch
 }
 
+type Miss struct {
+	Element        string
+	Context        string
+	App, Prototype int
+}
+
+func (m Miss) String() string {
+	if m.App == 0 && m.Prototype == 0 {
+		return m.Element
+	}
+	return fmt.Sprintf("%s in %q (app %d, prototype %d)", m.Element, m.Context, m.App, m.Prototype)
+}
+
 type Result struct {
 	Mismatches        []Mismatch
-	Missing           []string // element names not found on one side or both
+	Missing           []Miss
 	ContextDiffs      []string // leftover instances paired across differently named contexts
 	Stale             []manifest.KnownDiff
 	UnmappedApp       []string
@@ -98,7 +111,7 @@ func Compare(state string, width int, app, prototype Snapshot, known []manifest.
 	for _, name := range slices.Sorted(maps.Keys(names)) {
 		as, ps := instances(app, name), instances(prototype, name)
 		if len(as) == 0 || len(ps) == 0 {
-			res.Missing = append(res.Missing, name)
+			res.Missing = append(res.Missing, Miss{Element: name})
 			continue
 		}
 		contexts := map[string]bool{}
@@ -133,7 +146,7 @@ func Compare(state string, width int, app, prototype Snapshot, known []manifest.
 		}
 		for _, ctx := range ctxs {
 			if len(extraApp[ctx]) != 0 || len(extraProto[ctx]) != 0 {
-				res.Missing = append(res.Missing, fmt.Sprintf("%s in %q (app %d, prototype %d)", name, ctx, len(extraApp[ctx]), len(extraProto[ctx])))
+				res.Missing = append(res.Missing, Miss{Element: name, Context: ctx, App: len(extraApp[ctx]), Prototype: len(extraProto[ctx])})
 			}
 		}
 	}

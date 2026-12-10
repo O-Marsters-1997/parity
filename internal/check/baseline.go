@@ -28,6 +28,10 @@ type Line struct {
 	Element  string `json:"element"`
 	Property string `json:"property,omitempty"`
 	Context  string `json:"context,omitempty"`
+
+	Instance  string `json:"instance,omitempty"`
+	App       int    `json:"app,omitempty"`
+	Prototype int    `json:"prototype,omitempty"`
 }
 
 type PairBaseline struct {
@@ -108,7 +112,7 @@ func Compare(before, after PairBaseline, clean bool) Delta {
 	}
 	for l, n := range was {
 		if l.Class == classMissing && converted[site{l.Element, l.Context}] {
-			d.Converted += n
+			d.Converted += n * max(1, l.Prototype)
 			continue
 		}
 		d.Resolved += max(0, n-now[l])
@@ -145,7 +149,7 @@ func (s *pairStats) baseline() PairBaseline {
 		lines = append(lines, Line{Class: classMismatch, Element: m.Element, Property: string(m.Property), Context: fmt.Sprintf("%s@%d", m.State, m.Width)})
 	}
 	slices.SortFunc(lines, func(a, b Line) int {
-		return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context))
+		return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context), cmp.Compare(a.Instance, b.Instance))
 	})
 	lines = slices.CompactFunc(lines, func(a, b Line) bool { return a == b && a.Class == classUnmapped })
 	return PairBaseline{Lines: lines, Causes: len(s.causes())}
