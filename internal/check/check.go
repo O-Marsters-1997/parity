@@ -50,6 +50,7 @@ type Options struct {
 	Baseline         string
 	WriteBaseline    string
 	FailOnRegression bool
+	JSON             bool
 	Out              io.Writer
 }
 
@@ -218,6 +219,7 @@ type pairStats struct {
 	found                                                []compare.Mismatch
 	keys                                                 []Line
 	failed                                               bool
+	delta                                                *Delta
 }
 
 func (r *report) pair(ctx context.Context, p manifest.Pair, appURL string, fx fixture.Fixture) error {
@@ -471,20 +473,27 @@ func (r *report) finish() (int, error) {
 	if err != nil {
 		return ExitSetup, err
 	}
+	failed := r.failed
+	if r.o.FailOnRegression {
+		failed = r.regressed
+	}
+	code := ExitPass
+	if failed {
+		code = ExitMismatch
+	}
+	if r.o.JSON {
+		if err := r.writeJSON(code); err != nil {
+			return ExitSetup, err
+		}
+		return code, nil
+	}
 	out = append(out, verdicts...)
 	for _, l := range out {
 		if _, err := fmt.Fprintln(r.o.Out, l); err != nil {
 			return ExitSetup, fmt.Errorf("write report: %w", err)
 		}
 	}
-	failed := r.failed
-	if r.o.FailOnRegression {
-		failed = r.regressed
-	}
-	if failed {
-		return ExitMismatch, nil
-	}
-	return ExitPass, nil
+	return code, nil
 }
 
 func withQuery(base, query string) string {

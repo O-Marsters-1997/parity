@@ -76,6 +76,10 @@ baseline has any failing line:
 parity check --baseline design/parity/session.json --fail-on-regression
 ```
 
+For tools, add `--json`. `check` then prints one JSON object in place of the text report. It holds
+the exit code and, for each pair, its counts, causes and lines, plus its verdict when a baseline
+was given. The exit code is the same either way.
+
 The other commands:
 
 | Command            | Does                                                                         |
