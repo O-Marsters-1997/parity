@@ -190,17 +190,17 @@ func pairByPosition(a, b []Node) (pairs [][2]Node, extraA, extraB []Node) {
 			take(ia[k], ib[k])
 		}
 	}
-	for i, n := range a {
-		if !usedA[i] {
-			extraA = append(extraA, n)
+	return pairs, unpaired(a, usedA), unpaired(b, usedB)
+}
+
+func unpaired(ns []Node, used []bool) []Node {
+	var rest []Node
+	for i, n := range ns {
+		if !used[i] {
+			rest = append(rest, n)
 		}
 	}
-	for j, n := range b {
-		if !usedB[j] {
-			extraB = append(extraB, n)
-		}
-	}
-	return pairs, extraA, extraB
+	return rest
 }
 
 func allRel(ns []Node) bool {
