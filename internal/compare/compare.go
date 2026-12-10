@@ -130,19 +130,23 @@ func Compare(state string, width int, app, prototype Snapshot, known []manifest.
 			extraApp[ctx], extraProto[ctx] = ea, ep
 		}
 		for _, x := range ctxs {
-			if len(extraApp[x]) == 0 {
-				continue
-			}
 			for _, y := range ctxs {
-				n := min(len(extraApp[x]), len(extraProto[y]))
-				if n == 0 {
-					continue
+				var keep []Node
+				n := 0
+				for _, a := range extraApp[x] {
+					j := slices.IndexFunc(extraProto[y], func(p Node) bool { return boxesAgree(a, p) })
+					if j < 0 {
+						keep = append(keep, a)
+						continue
+					}
+					compareNode(&res, used, name, state, width, a, extraProto[y][j], known)
+					extraProto[y] = slices.Delete(slices.Clone(extraProto[y]), j, j+1)
+					n++
 				}
-				for i := range n {
-					compareNode(&res, used, name, state, width, extraApp[x][i], extraProto[y][i], known)
+				extraApp[x] = keep
+				if n > 0 {
+					res.ContextDiffs = append(res.ContextDiffs, fmt.Sprintf("%s app %q, prototype %q (%d)", name, x, y, n))
 				}
-				res.ContextDiffs = append(res.ContextDiffs, fmt.Sprintf("%s app %q, prototype %q (%d)", name, x, y, n))
-				extraApp[x], extraProto[y] = extraApp[x][n:], extraProto[y][n:]
 			}
 		}
 		for _, ctx := range ctxs {
@@ -204,6 +208,10 @@ func pairByPosition(a, b []Node) (pairs [][2]Node, extraA, extraB []Node) {
 		}
 	}
 	return pairs, unpaired(a, usedA), unpaired(b, usedB)
+}
+
+func boxesAgree(a, p Node) bool {
+	return !slices.ContainsFunc(boxProps, func(prop Property) bool { return !equal(prop, a.Props[prop], p.Props[prop]) })
 }
 
 func unpaired(ns []Node, used []bool) []Node {

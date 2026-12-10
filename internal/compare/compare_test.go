@@ -174,9 +174,9 @@ func TestCompare_pairsByPosition(t *testing.T) {
 	tests := []struct {
 		name        string
 		app, proto  compare.Snapshot
-		wantMissing []string
+		wantMissing []compare.Miss
 	}{
-		{"extra app instance leaves the first unpaired", snapOf(true, 0, 40, 80), snapOf(true, 40, 80), []string{`x in "" (app 1, prototype 0)`}},
+		{"extra app instance leaves the first unpaired", snapOf(true, 0, 40, 80), snapOf(true, 40, 80), []compare.Miss{{Element: "x", App: 1}}},
 		{"reordered with offsets", snapOf(true, 80, 0, 40), snapOf(true, 0, 40, 80), nil},
 		{"reordered without offsets", snapOf(false, 80, 0, 40), snapOf(false, 0, 40, 80), nil},
 	}
@@ -203,10 +203,51 @@ func TestCompare_contextDiffers(t *testing.T) {
 	app := snapOf(node("rail", "10px"), node("rail", "20px"))
 	prot := snapOf(node("fold", "10px"), node("fold", "50px"))
 	got := compare.Compare("s", 1440, app, prot, nil)
-	if diff := cmp.Diff([]string{`x app "rail", prototype "fold" (2)`}, got.ContextDiffs); diff != "" {
+	if diff := cmp.Diff([]string{`x app "rail", prototype "fold" (1)`}, got.ContextDiffs); diff != "" {
 		t.Errorf("ContextDiffs (-want +got):\n%s", diff)
 	}
-	if len(got.Missing) != 0 || len(got.Mismatches) != 1 || got.Mismatches[0].App != "20px" {
-		t.Errorf("Missing = %v, Mismatches = %v, want none missing and one width mismatch", got.Missing, got.Mismatches)
+	want := []compare.Miss{{Element: "x", Context: "fold", Prototype: 1}, {Element: "x", Context: "rail", App: 1}}
+	if diff := cmp.Diff(want, got.Missing); diff != "" || len(got.Mismatches) != 0 {
+		t.Errorf("Missing (-want +got):\n%s\nMismatches = %v, want none", diff, got.Mismatches)
 	}
+}
+
+func TestCompare_crossContextPairsOnlyWhenBoxesAgree(t *testing.T) {
+	node := func(ctx string, top, left float64) compare.Node {
+		return compare.Node{Found: true, Context: ctx, Props: props{
+			compare.PropTop: fmt.Sprintf("%gpx", top), compare.PropLeft: fmt.Sprintf("%gpx", left),
+			compare.PropColor: "red",
+		}}
+	}
+	snapOf := func(ns ...compare.Node) compare.Snapshot {
+		return compare.Snapshot{Nodes: map[string]compare.Node{"ic": ns[0]}, Instances: map[string][]compare.Node{"ic": ns}}
+	}
+	t.Run("renamed wrapper pairs, other contexts stay missing", func(t *testing.T) {
+		var app, proto []compare.Node
+		for _, top := range []float64{272, 406, 584, 718} {
+			app = append(app, node("fold", top, 235))
+			proto = append(proto, node("rail", top, 235))
+		}
+		proto = append(proto, node("panel", 100, 1197), node("panel", 200, 1199), node("panel", 300, 1401))
+		got := compare.Compare("s", 1440, snapOf(app...), snapOf(proto...), nil)
+		if len(got.Mismatches) != 0 {
+			t.Errorf("Mismatches = %+v, want none", got.Mismatches)
+		}
+		if diff := cmp.Diff([]string{`ic app "fold", prototype "rail" (4)`}, got.ContextDiffs); diff != "" {
+			t.Errorf("ContextDiffs (-want +got):\n%s", diff)
+		}
+		if diff := cmp.Diff([]compare.Miss{{Element: "ic", Context: "panel", Prototype: 3}}, got.Missing); diff != "" {
+			t.Errorf("Missing (-want +got):\n%s", diff)
+		}
+	})
+	t.Run("different boxes are never compared", func(t *testing.T) {
+		got := compare.Compare("s", 1440, snapOf(node("a", 10, 10)), snapOf(node("b", 500, 500)), nil)
+		want := []compare.Miss{{Element: "ic", Context: "a", App: 1}, {Element: "ic", Context: "b", Prototype: 1}}
+		if diff := cmp.Diff(want, got.Missing); diff != "" {
+			t.Errorf("Missing (-want +got):\n%s", diff)
+		}
+		if len(got.Mismatches) != 0 || len(got.ContextDiffs) != 0 {
+			t.Errorf("Mismatches = %+v, ContextDiffs = %v, want none", got.Mismatches, got.ContextDiffs)
+		}
+	})
 }
