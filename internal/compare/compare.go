@@ -1,6 +1,7 @@
 package compare
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
@@ -109,11 +110,11 @@ func Compare(state string, width int, app, prototype Snapshot, known []manifest.
 		extraApp, extraProto := map[string][]Node{}, map[string][]Node{}
 		for _, ctx := range ctxs {
 			ac, pc := inContext(as, ctx), inContext(ps, ctx)
-			n := min(len(ac), len(pc))
-			for i := range n {
-				compareNode(&res, used, name, state, width, ac[i], pc[i], known)
+			pairs, ea, ep := pairByPosition(ac, pc)
+			for _, pr := range pairs {
+				compareNode(&res, used, name, state, width, pr[0], pr[1], known)
 			}
-			extraApp[ctx], extraProto[ctx] = ac[n:], pc[n:]
+			extraApp[ctx], extraProto[ctx] = ea, ep
 		}
 		for _, x := range ctxs {
 			if len(extraApp[x]) == 0 {
@@ -157,6 +158,65 @@ func instances(s Snapshot, name string) []Node {
 
 func inContext(ns []Node, ctx string) []Node {
 	return slices.DeleteFunc(slices.Clone(ns), func(n Node) bool { return n.Context != ctx })
+}
+
+func pairByPosition(a, b []Node) (pairs [][2]Node, extraA, extraB []Node) {
+	usedA, usedB := make([]bool, len(a)), make([]bool, len(b))
+	take := func(i, j int) {
+		pairs = append(pairs, [2]Node{a[i], b[j]})
+		usedA[i], usedB[j] = true, true
+	}
+	if allRel(a) && allRel(b) {
+		type cand struct {
+			i, j int
+			d    float64
+		}
+		var cands []cand
+		for i := range a {
+			for j := range b {
+				d := math.Abs(a[i].Rel.Top-b[j].Rel.Top) + math.Abs(a[i].Rel.Left-b[j].Rel.Left)
+				cands = append(cands, cand{i, j, d})
+			}
+		}
+		slices.SortStableFunc(cands, func(x, y cand) int { return cmp.Compare(x.d, y.d) })
+		for _, c := range cands {
+			if !usedA[c.i] && !usedB[c.j] {
+				take(c.i, c.j)
+			}
+		}
+	} else {
+		ia, ib := byPosition(a), byPosition(b)
+		for k := range min(len(ia), len(ib)) {
+			take(ia[k], ib[k])
+		}
+	}
+	for i, n := range a {
+		if !usedA[i] {
+			extraA = append(extraA, n)
+		}
+	}
+	for j, n := range b {
+		if !usedB[j] {
+			extraB = append(extraB, n)
+		}
+	}
+	return pairs, extraA, extraB
+}
+
+func allRel(ns []Node) bool {
+	return !slices.ContainsFunc(ns, func(n Node) bool { return n.Rel == nil })
+}
+
+func byPosition(ns []Node) []int {
+	idx := make([]int, len(ns))
+	for i := range idx {
+		idx[i] = i
+	}
+	pos := func(n Node, p Property) float64 { f, _ := parseLength(n.Props[p]); return f }
+	slices.SortStableFunc(idx, func(x, y int) int {
+		return cmp.Or(cmp.Compare(pos(ns[x], PropTop), pos(ns[y], PropTop)), cmp.Compare(pos(ns[x], PropLeft), pos(ns[y], PropLeft)))
+	})
+	return idx
 }
 
 func compareNode(res *Result, used map[int]bool, name, state string, width int, a, p Node, known []manifest.KnownDiff) {
