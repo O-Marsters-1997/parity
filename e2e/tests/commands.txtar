@@ -1,0 +1,9 @@
+exec parity --help
+stdout '^   check '
+stdout '^   shots '
+stdout '^   direction '
+stdout '^   tokens '
+stdout '^   map '
+
+exec parity --version
+stdout 'dev \(none, unknown\)'

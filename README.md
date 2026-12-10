@@ -1,0 +1,97 @@
+# parity
+
+*Check that the app still looks like its HTML prototype, and stop it drifting further.*
+
+`parity` loads each page of an HTML design prototype and the matching route of the running app in
+headless Chromium, measures the elements a manifest maps between them, and prints every layout,
+spacing, type and colour mismatch. It is for teams whose design source is an HTML prototype rather
+than Figma. It drives interactive states (clicks, hovers, localStorage) on both sides, runs a
+fixture command so the app shows known data, and records a baseline so a check fails only when
+things get worse.
+
+## Installation
+
+```sh
+go install github.com/O-Marsters-1997/parity/cmd/parity@latest
+```
+
+`parity` needs a Playwright Chromium. Install it once:
+
+```sh
+go run github.com/playwright-community/playwright-go/cmd/playwright@v0.5700.1 install chromium
+```
+
+From a clone, `just install-browser` does the same.
+
+## Usage
+
+Run it from the root of the app's repo, with the app's dev server running:
+
+```sh
+parity check --pair session --summary
+```
+
+```text
+session: 138 mismatches, 46 missing, 152 unmapped, 0 unserved, 0 data-mismatch
+```
+
+Record a baseline, then compare later runs with it:
+
+```sh
+parity check --write-baseline design/parity/session.json
+parity check --pair session --summary --baseline design/parity/session.json
+```
+
+```text
+session: regressed: lines 262 -> 329 (+67), causes 15 -> 26, converted 0, added 82, resolved 15
+```
+
+The other commands:
+
+| Command            | Does                                                                         |
+|--------------------|------------------------------------------------------------------------------|
+| `parity shots`     | screenshots both sides of each pair into `design/shots`                      |
+| `parity direction` | reports which side of each pair is behind the prototype ref                  |
+| `parity tokens`    | runs `tokens_command`, writes `<prototype>/tokens.css`, prints token changes |
+| `parity map`       | drafts `[[pair.element]]` TOML from unmapped elements with matching text     |
+
+## Configuration
+
+`parity` reads `design/manifest.toml`. `[parity]` holds the settings and the elements shared by
+every page; each `[[pair]]` maps one prototype page to one app route.
+
+```toml
+[parity]
+app_url = "file:apps/web/.web-dev-url"   # or "http://localhost:5173"
+prototype = "design/prototype"           # default
+widths = [1440, 390]                     # default
+required = [".btn"]                      # unmapped prototype classes that fail the check
+
+[[parity.element]]
+name = "btn"
+prototype = ".btn"
+app = '[data-component="button"]'
+variants = { primary = ".btn-primary", default = ".btn-secondary" }
+
+[[pair]]
+id = "session"
+route = "/sessions/1"
+prototype = "session.html"
+fixture = "./scripts/seed-session"       # run from the repo root before measuring
+
+[[pair.state]]
+name = "menu-open"
+app.steps = [{ kind = "click", selector = "[data-part='menu']" }]
+prototype.steps = [{ kind = "click", selector = ".menu" }]
+```
+
+## Development
+
+```sh
+just install-browser   # once; the internal/browser tests drive real Chromium
+just ci                # build, unit tests, e2e scripts, lint (Docker)
+just build-bin         # ./parity with version ldflags
+```
+
+Releases are cut by tagging; goreleaser builds darwin and linux binaries and updates the Homebrew
+cask in `O-Marsters-1997/homebrew-tap`.

@@ -1,4 +1,5 @@
 import? 'just/go.just'
+import? 'just/go-cli.just'
 import? 'just/web.just'
 import? 'just/postgres.just'
 import? 'just/go-postgres.just'
@@ -16,4 +17,4 @@ check-conflicts:
         echo "error: branch has conflicts with origin/main" >&2 && exit 1
     fi
 
-ci: check-conflicts
+ci: check-conflicts build test test-e2e lint

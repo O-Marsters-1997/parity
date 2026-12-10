@@ -1,0 +1,179 @@
+package check
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"os"
+	"slices"
+)
+
+type Verdict string
+
+const (
+	VerdictPass      Verdict = "pass"
+	VerdictProgress  Verdict = "progress"
+	VerdictStalled   Verdict = "stalled"
+	VerdictRegressed Verdict = "regressed"
+)
+
+const (
+	classMismatch = "mismatch"
+	classMissing  = "missing"
+	classUnmapped = "unmapped"
+)
+
+type Line struct {
+	Class    string `json:"class"`
+	Element  string `json:"element"`
+	Property string `json:"property,omitempty"`
+	Context  string `json:"context,omitempty"`
+}
+
+type PairBaseline struct {
+	Lines  []Line `json:"lines"`
+	Causes int    `json:"causes"`
+}
+
+type Baseline struct {
+	Version string                  `json:"version"`
+	Pairs   map[string]PairBaseline `json:"pairs"`
+}
+
+func ReadBaseline(path string) (Baseline, error) {
+	var b Baseline
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return b, fmt.Errorf("read baseline: %w", err)
+	}
+	if err := json.Unmarshal(data, &b); err != nil {
+		return b, fmt.Errorf("parse baseline %s: %w", path, err)
+	}
+	return b, nil
+}
+
+func WriteBaseline(path string, b Baseline) error {
+	data, err := json.MarshalIndent(b, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode baseline: %w", err)
+	}
+	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+		return fmt.Errorf("write baseline: %w", err)
+	}
+	return nil
+}
+
+// Delta compares one pair's lines before and after. A missing line whose
+// element and context now report a mismatch is converted, not new.
+type Delta struct {
+	Before, After           int
+	CausesBefore, CausesNow int
+	Converted               int
+	Added, Resolved         int
+	Verdict                 Verdict
+}
+
+func Compare(before, after PairBaseline, clean bool) Delta {
+	d := Delta{
+		Before: len(before.Lines), After: len(after.Lines),
+		CausesBefore: before.Causes, CausesNow: after.Causes,
+	}
+	type site struct{ element, context string }
+	wasMissing := map[site]bool{}
+	for _, l := range before.Lines {
+		if l.Class == classMissing {
+			wasMissing[site{l.Element, l.Context}] = true
+		}
+	}
+	converted := map[site]bool{}
+	for _, l := range after.Lines {
+		s := site{l.Element, l.Context}
+		if l.Class == classMismatch && wasMissing[s] {
+			converted[s] = true
+		}
+	}
+	count := func(ls []Line) map[Line]int {
+		m := map[Line]int{}
+		for _, l := range ls {
+			m[l]++
+		}
+		return m
+	}
+	was, now := count(before.Lines), count(after.Lines)
+	for l, n := range now {
+		if l.Class == classMismatch && converted[site{l.Element, l.Context}] {
+			continue
+		}
+		d.Added += max(0, n-was[l])
+	}
+	for l, n := range was {
+		if l.Class == classMissing && converted[site{l.Element, l.Context}] {
+			d.Converted += n
+			continue
+		}
+		d.Resolved += max(0, n-now[l])
+	}
+	switch {
+	case clean:
+		d.Verdict = VerdictPass
+	case d.Added > 0:
+		d.Verdict = VerdictRegressed
+	case d.After < d.Before || d.CausesNow < d.CausesBefore || d.Resolved > 0:
+		d.Verdict = VerdictProgress
+	default:
+		d.Verdict = VerdictStalled
+	}
+	return d
+}
+
+func (d Delta) String() string {
+	return fmt.Sprintf("lines %d -> %d (%+d), causes %d -> %d, converted %d, added %d, resolved %d",
+		d.Before, d.After, d.After-d.Before, d.CausesBefore, d.CausesNow, d.Converted, d.Added, d.Resolved)
+}
+
+func (r *report) snapshot() Baseline {
+	b := Baseline{Version: r.o.Version, Pairs: map[string]PairBaseline{}}
+	for _, s := range r.pairs {
+		b.Pairs[s.id] = s.baseline()
+	}
+	return b
+}
+
+func (s *pairStats) baseline() PairBaseline {
+	lines := slices.Clone(s.keys)
+	for _, m := range s.found {
+		lines = append(lines, Line{Class: classMismatch, Element: m.Element, Property: string(m.Property), Context: fmt.Sprintf("%s@%d", m.State, m.Width)})
+	}
+	slices.SortFunc(lines, func(a, b Line) int {
+		return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context))
+	})
+	lines = slices.CompactFunc(lines, func(a, b Line) bool { return a == b && a.Class == classUnmapped })
+	return PairBaseline{Lines: lines, Causes: len(s.causes())}
+}
+
+func (r *report) baselineLines() ([]string, error) {
+	b := r.snapshot()
+	if r.o.WriteBaseline != "" {
+		if err := WriteBaseline(r.o.WriteBaseline, b); err != nil {
+			return nil, err
+		}
+	}
+	if r.old == nil {
+		return nil, nil
+	}
+	old := *r.old
+	var out []string
+	if old.Version != b.Version {
+		out = append(out, fmt.Sprintf("baseline: written by parity %s, this is %s; compare with care", old.Version, b.Version))
+	}
+	for _, s := range r.pairs {
+		before, ok := old.Pairs[s.id]
+		if !ok {
+			out = append(out, fmt.Sprintf("%s: no baseline for this pair", s.id))
+			continue
+		}
+		d := Compare(before, b.Pairs[s.id], !s.failed)
+		out = append(out, fmt.Sprintf("%s: %s: %s", s.id, d.Verdict, d))
+	}
+	return out, nil
+}
