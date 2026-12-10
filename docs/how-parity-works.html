@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How parity works</title>
+<meta name="claude:search" content="A one-diagram overview of the parity command-line tool. It shows how a manifest pairs prototype pages with app routes, how both are measured in headless Chromium, compared, and reported against a baseline. A simple flow chart with boxes and labelled arrows.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE calm explainer, one idea per glance
+   IDEA a product changelog card: one flow, read left to right
+   PICTURE five boxes and labelled arrows, the report box in signal green
+   COLOUR and TYPE white, ink, signal green; Space Grotesk + Inter
+   LAYOUT title, the figure full width, three short notes beneath */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e9f5ee);--mute:light-dark(#5b5f6a,#9bb3a6);--card:light-dark(#eafaf2,#0e2219);--green:#00a862}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,5vw,48px)/1.05 "Space Grotesk",sans-serif;margin:0 0 12px;text-wrap:balance}
+.lede{color:var(--mute);max-width:62ch;margin:0 0 32px}
+figure{margin:0;background:var(--card);border-radius:16px;padding:clamp(16px,3vw,32px)}
+svg{display:block;width:100%;height:auto;color:var(--ink)}
+.box{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+.hot{fill:var(--green);stroke:var(--green)}
+.t{font:600 15px "Space Grotesk",sans-serif;fill:currentColor}
+.s{font:400 12px Inter,sans-serif;fill:var(--mute)}
+.hot+.t,.hot~.on{fill:#fff}
+.l{font:500 12px Inter,sans-serif;fill:var(--mute)}
+.ln{stroke:currentColor;stroke-width:1.5;fill:none}
+figcaption{color:var(--mute);font-size:14px;margin-top:16px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:24px;margin-top:32px}
+.notes h2{font:600 18px "Space Grotesk",sans-serif;margin:0 0 6px}
+.notes p{margin:0;color:var(--mute)}
+</style>
+</head>
+<body>
+<main class="band">
+<h1>How parity works</h1>
+<p class="lede">parity checks that a running app still looks like its HTML prototype. It measures both in a real browser and lists every difference. With a baseline recorded, each run also says whether the differences grew or shrank.</p>
+
+<figure>
+<svg viewBox="0 0 1080 300" role="img" aria-label="manifest.toml pairs each prototype page with an app route; both are measured in headless Chromium, the measurements are compared, and the report lists every difference with a verdict against the baseline.">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+
+<rect class="box" x="20" y="110" width="160" height="80" rx="10"/>
+<text class="t" x="100" y="146" text-anchor="middle">manifest.toml</text>
+<text class="s" x="100" y="166" text-anchor="middle">pairs + element map</text>
+
+<rect class="box" x="270" y="30" width="190" height="80" rx="10"/>
+<text class="t" x="365" y="66" text-anchor="middle">Prototype page</text>
+<text class="s" x="365" y="86" text-anchor="middle">design/prototype/*.html</text>
+
+<rect class="box" x="270" y="190" width="190" height="80" rx="10"/>
+<text class="t" x="365" y="226" text-anchor="middle">App route</text>
+<text class="s" x="365" y="246" text-anchor="middle">dev server, fixture data</text>
+
+<rect class="box" x="550" y="110" width="190" height="80" rx="10"/>
+<text class="t" x="645" y="146" text-anchor="middle">Measure</text>
+<text class="s" x="645" y="166" text-anchor="middle">headless Chromium</text>
+
+<rect class="box" x="790" y="110" width="110" height="80" rx="10"/>
+<text class="t" x="845" y="146" text-anchor="middle">Compare</text>
+<text class="s" x="845" y="166" text-anchor="middle">per element</text>
+
+<rect class="box hot" x="950" y="110" width="110" height="80" rx="10"/>
+<text class="t" x="1005" y="146" text-anchor="middle">Report</text>
+<text class="s on" x="1005" y="166" text-anchor="middle">vs baseline</text>
+
+<path class="ln" d="M180 135 C225 135 225 70 266 70" marker-end="url(#arrow)"/>
+<path class="ln" d="M180 165 C225 165 225 230 266 230" marker-end="url(#arrow)"/>
+<text class="l" x="226" y="150" text-anchor="middle">pairs</text>
+
+<path class="ln" d="M460 70 C505 70 505 135 546 135" marker-end="url(#arrow)"/>
+<path class="ln" d="M460 230 C505 230 505 165 546 165" marker-end="url(#arrow)"/>
+<text class="l" x="505" y="150" text-anchor="middle">loads</text>
+
+<line class="ln" x1="740" y1="150" x2="786" y2="150" marker-end="url(#arrow)"/>
+<line class="ln" x1="900" y1="150" x2="946" y2="150" marker-end="url(#arrow)"/>
+<text class="l" x="645" y="220" text-anchor="middle">layout · spacing · type · colour</text>
+<text class="l" x="923" y="220" text-anchor="middle">mismatches</text>
+</svg>
+<figcaption>One <code>parity check</code> run. The manifest pairs prototype pages with app routes, and every difference parity measures between a pair goes into the report.</figcaption>
+</figure>
+
+<section class="notes">
+<div><h2>1. Pair</h2><p>The manifest maps each prototype page to an app route, and each prototype element to its app selector.</p></div>
+<div><h2>2. Measure</h2><p>Both sides open in headless Chromium at each width. Interactive states and fixture data put them in the same condition.</p></div>
+<div><h2>3. Report</h2><p>Every mismatch is listed, and any mismatch fails the check. A baseline adds a verdict: progress, stalled or regressed.</p></div>
+</section>
+</main>
+</body>
+</html>
