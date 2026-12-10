@@ -16,5 +16,5 @@ Glossary of the terms this project uses. Add an entry when a word acquires a spe
 | data-mismatch | The two sides render different text, so they show different data and the other lines can't be trusted. |
 | cause | A group of mismatch lines traced to one root difference, so one fix clears them all. |
 | baseline | A JSON file of a run's lines and causes, written by `--write-baseline`. |
-| verdict | A pair's result against a baseline: `pass`, `progress`, `stalled` or `regressed` (a line was added). It is printed and does not change the exit code. |
+| verdict | A pair's result against a baseline: `pass`, `progress`, `stalled` or `regressed` (a line was added). It sets the exit code only under `--fail-on-regression`. |
 | direction | Which side of a pair changed since the last recorded sync: `in-sync`, `app-behind`, `prototype-behind` or `both`. |

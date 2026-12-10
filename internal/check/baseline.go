@@ -170,9 +170,11 @@ func (r *report) baselineLines() ([]string, error) {
 		before, ok := old.Pairs[s.id]
 		if !ok {
 			out = append(out, fmt.Sprintf("%s: no baseline for this pair", s.id))
+			r.regressed = r.regressed || s.failed
 			continue
 		}
 		d := Compare(before, b.Pairs[s.id], !s.failed)
+		r.regressed = r.regressed || d.Verdict == VerdictRegressed || s.data > 0
 		out = append(out, fmt.Sprintf("%s: %s: %s", s.id, d.Verdict, d))
 	}
 	return out, nil

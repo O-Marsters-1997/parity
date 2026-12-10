@@ -68,6 +68,14 @@ session: regressed: lines 262 -> 329 (+67), causes 15 -> 26, converted 0, added 
 `check` exits 1 on any mismatch, missing element, unserved URL, data-mismatch or unmapped `required`
 class, 2 on a setup error, and 0 otherwise. The baseline verdict is printed and does not change the exit code.
 
+To gate CI on an app that still has known mismatches, add `--fail-on-regression`. Then `check`
+exits 1 only when a pair regressed, a pair shows a data-mismatch, or a pair with no entry in the
+baseline has any failing line:
+
+```sh
+parity check --baseline design/parity/session.json --fail-on-regression
+```
+
 The other commands:
 
 | Command            | Does                                                                         |

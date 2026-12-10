@@ -27,6 +27,7 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 			&cli.BoolFlag{Name: "summary", Usage: "print each pair's counts by element and property, then its causes, instead of every line"},
 			&cli.StringFlag{Name: "write-baseline", Usage: "write this run's lines and causes to this JSON file"},
 			&cli.StringFlag{Name: "baseline", Usage: "after the report, print each pair's verdict against a --write-baseline file"},
+			&cli.BoolFlag{Name: "fail-on-regression", Usage: "exit 1 only for a regressed pair, a data-mismatch or a failing pair with no baseline; needs --baseline"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			root, mf, err := load(cmd)
@@ -34,16 +35,17 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 				return cli.Exit(err.Error(), check.ExitSetup)
 			}
 			code, err := check.Run(ctx, check.Options{
-				Summary:       cmd.Bool("summary"),
-				Version:       cmd.Root().Version,
-				Baseline:      cmd.String("baseline"),
-				WriteBaseline: cmd.String("write-baseline"),
-				Root:          root,
-				Manifest:      mf,
-				Pair:          cmd.String("pair"),
-				Width:         int(cmd.Int("width")),
-				Measurer:      m,
-				Out:           cmd.Root().Writer,
+				Summary:          cmd.Bool("summary"),
+				Version:          cmd.Root().Version,
+				Baseline:         cmd.String("baseline"),
+				WriteBaseline:    cmd.String("write-baseline"),
+				FailOnRegression: cmd.Bool("fail-on-regression"),
+				Root:             root,
+				Manifest:         mf,
+				Pair:             cmd.String("pair"),
+				Width:            int(cmd.Int("width")),
+				Measurer:         m,
+				Out:              cmd.Root().Writer,
 			})
 			switch {
 			case err != nil:
