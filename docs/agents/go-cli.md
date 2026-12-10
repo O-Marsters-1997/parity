@@ -1,17 +1,22 @@
 # Go CLI
 
 Built on urfave/cli v3. `cmd/<bin>/main.go` stays thin: it wires flags, logging and
-`signal.NotifyContext`, then runs `commands.Router()`. Add commands under `internal/commands`.
+`signal.NotifyContext`, then runs `commands.Router(m, s)` with the Chromium measurer and shooter.
+Add commands under `internal/commands`.
+
+The command names and flags are a contract: command-center's `justfile` and the `design-sync`
+skills call `parity check|shots|direction|tokens`. `e2e/tests/commands.txtar` pins them.
 
 ## Version
 
 `Version`, `Commit` and `Date` in `main` are set by goreleaser ldflags and default to `dev`.
+`check` writes `Version` into baselines and warns when it differs from the running binary.
 
-## e2e seam
+## e2e
 
-`cmd/<bin>/register_e2e.go` is built only with `-tags=e2e` and imports `e2e/register`, which swaps
-package-level variables in `internal/commands` for deterministic ones. Scripts in
-`e2e/tests/*.txtar` then run the built binary.
+Scripts in `e2e/tests/*.txtar` run the binary built with `-tags=e2e`. They cover what needs no
+browser. The `internal/browser` tests and `internal/check`'s `TestRun*` drive real Chromium
+(`just install-browser`), and CI skips them until #2.
 
 ## Release
 

@@ -1,0 +1,56 @@
+package check_test
+
+import (
+	"path/filepath"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/O-Marsters-1997/parity/internal/check"
+)
+
+func TestCompare(t *testing.T) {
+	missing := check.Line{Class: "missing", Element: "row", Context: "default@800"}
+	mismatch := check.Line{Class: "mismatch", Element: "row", Property: "top", Context: "default@800"}
+	other := check.Line{Class: "mismatch", Element: "btn", Property: "width", Context: "default@800"}
+	extra := check.Line{Class: "mismatch", Element: "btn", Property: "height", Context: "default@800"}
+
+	tests := []struct {
+		name          string
+		before, after []check.Line
+		clean         bool
+		want          check.Verdict
+		converted     int
+	}{
+		{"clean", []check.Line{other}, nil, true, check.VerdictPass, 0},
+		{"fewer lines", []check.Line{other, extra}, []check.Line{other}, false, check.VerdictProgress, 0},
+		{"same lines", []check.Line{other}, []check.Line{other}, false, check.VerdictStalled, 0},
+		{"new line", []check.Line{other}, []check.Line{other, extra}, false, check.VerdictRegressed, 0},
+		{"missing becomes mismatch", []check.Line{missing, other}, []check.Line{mismatch, other}, false, check.VerdictStalled, 1},
+		{"every converted line counts", []check.Line{missing, missing, missing}, []check.Line{mismatch, mismatch, mismatch}, false, check.VerdictStalled, 3},
+		{"conversion alongside a fix", []check.Line{missing, extra}, []check.Line{mismatch}, false, check.VerdictProgress, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := check.Compare(check.PairBaseline{Lines: tt.before, Causes: len(tt.before)}, check.PairBaseline{Lines: tt.after, Causes: len(tt.after)}, tt.clean)
+			if d.Verdict != tt.want || d.Converted != tt.converted {
+				t.Errorf("Compare = %s, converted %d, want %s, %d (%s)", d.Verdict, d.Converted, tt.want, tt.converted, d)
+			}
+		})
+	}
+}
+
+func TestBaseline_roundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "b.json")
+	want := check.Baseline{Version: "v1", Pairs: map[string]check.PairBaseline{"home": {Lines: []check.Line{{Class: "missing", Element: "row"}}, Causes: 1}}}
+	if err := check.WriteBaseline(path, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := check.ReadBaseline(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("ReadBaseline (-want +got):\n%s", diff)
+	}
+}

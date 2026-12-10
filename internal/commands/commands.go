@@ -3,24 +3,166 @@ package commands
 import (
 	"context"
 	"fmt"
+	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/O-Marsters-1997/parity/internal/check"
+	"github.com/O-Marsters-1997/parity/internal/direction"
+	"github.com/O-Marsters-1997/parity/internal/draft"
+	"github.com/O-Marsters-1997/parity/internal/manifest"
+	"github.com/O-Marsters-1997/parity/internal/tokens"
 )
 
-// Greeting is what hello prints; the e2e build swaps it through e2e/register.
-var Greeting = "hello"
-
-func Router() []*cli.Command {
-	return []*cli.Command{helloCommand()}
+func Router(m check.Measurer, s check.Shooter) []*cli.Command {
+	return []*cli.Command{{
+		Name:  "check",
+		Usage: "compare the app with its prototype and print mismatch lines",
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "root", Value: ".", Usage: "repo root holding design/manifest.toml"},
+			&cli.StringFlag{Name: "pair", Usage: "check only this pair id"},
+			&cli.IntFlag{Name: "width", Usage: "check only this width, in px"},
+			&cli.BoolFlag{Name: "summary", Usage: "print each pair's counts by element and property, then its causes, instead of every line"},
+			&cli.StringFlag{Name: "write-baseline", Usage: "write this run's lines and causes to this JSON file"},
+			&cli.StringFlag{Name: "baseline", Usage: "after the report, print each pair's verdict against a --write-baseline file"},
+		},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			root, mf, err := load(cmd)
+			if err != nil {
+				return cli.Exit(err.Error(), check.ExitSetup)
+			}
+			code, err := check.Run(ctx, check.Options{
+				Summary:       cmd.Bool("summary"),
+				Version:       cmd.Root().Version,
+				Baseline:      cmd.String("baseline"),
+				WriteBaseline: cmd.String("write-baseline"),
+				Root:          root,
+				Manifest:      mf,
+				Pair:          cmd.String("pair"),
+				Width:         int(cmd.Int("width")),
+				Measurer:      m,
+				Out:           cmd.Root().Writer,
+			})
+			switch {
+			case err != nil:
+				return cli.Exit(err.Error(), code)
+			case code != check.ExitPass:
+				return cli.Exit("", code)
+			}
+			return nil
+		},
+	}, {
+		Name:  "shots",
+		Usage: "screenshot both sides of each pair into design/shots",
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "root", Value: ".", Usage: "repo root holding design/manifest.toml"},
+			&cli.StringFlag{Name: "pair", Usage: "shoot only this pair id"},
+			&cli.StringFlag{Name: "state", Usage: "shoot only this state"},
+			&cli.IntFlag{Name: "width", Usage: "shoot only this width, in px"},
+		},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			root, mf, err := load(cmd)
+			if err != nil {
+				return cli.Exit(err.Error(), check.ExitSetup)
+			}
+			code, err := check.Shots(ctx, check.Options{
+				Root:     root,
+				Manifest: mf,
+				Pair:     cmd.String("pair"),
+				State:    cmd.String("state"),
+				Width:    int(cmd.Int("width")),
+				Shooter:  s,
+			})
+			if err != nil {
+				return cli.Exit(err.Error(), code)
+			}
+			return nil
+		},
+	}, {
+		Name:  "direction",
+		Usage: "report which side of each pair is behind the prototype ref",
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "root", Value: ".", Usage: "repo root holding design/manifest.toml"},
+		},
+		Action: directionReport,
+	}, {
+		Name:  "tokens",
+		Usage: "run tokens_command, write <prototype>/tokens.css and print the token changes",
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "root", Value: ".", Usage: "repo root holding design/manifest.toml"},
+		},
+		Action: writeTokens,
+	}, {
+		Name:  "map",
+		Usage: "print [[pair.element]] TOML drafted from unmapped elements with matching text",
+		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "root", Value: ".", Usage: "repo root holding design/manifest.toml"},
+			&cli.StringFlag{Name: "pair", Usage: "pair id to draft elements for", Required: true},
+		},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			return mapPair(ctx, cmd, m)
+		},
+	}}
 }
 
-func helloCommand() *cli.Command {
-	return &cli.Command{
-		Name:  "hello",
-		Usage: "print a greeting",
-		Action: func(_ context.Context, cmd *cli.Command) error {
-			_, err := fmt.Fprintln(cmd.Root().Writer, Greeting)
-			return err
-		},
+func load(cmd *cli.Command) (string, manifest.Manifest, error) {
+	root, err := filepath.Abs(cmd.String("root"))
+	if err != nil {
+		return "", manifest.Manifest{}, fmt.Errorf("resolve root: %w", err)
 	}
+	m, err := manifest.Load(root)
+	return root, m, err
+}
+
+func mapPair(ctx context.Context, cmd *cli.Command, m check.Measurer) error {
+	root, mf, err := load(cmd)
+	if err != nil {
+		return cli.Exit(err.Error(), check.ExitSetup)
+	}
+	app, proto, err := check.MeasureDefault(ctx, check.Options{Root: root, Manifest: mf, Pair: cmd.String("pair"), Measurer: m})
+	if err != nil {
+		return cli.Exit(err.Error(), check.ExitSetup)
+	}
+	for _, e := range draft.Draft(app.Unmapped, proto.Unmapped) {
+		if _, err := fmt.Fprintf(cmd.Root().Writer, "[[pair.element]]\nname = %s\nprototype = %s\napp = %s\n\n", strconv.Quote(e.Name), strconv.Quote(e.Prototype), strconv.Quote(e.App)); err != nil {
+			return fmt.Errorf("write draft: %w", err)
+		}
+	}
+	return nil
+}
+
+func directionReport(ctx context.Context, cmd *cli.Command) error {
+	root, m, err := load(cmd)
+	if err != nil {
+		return cli.Exit(err.Error(), check.ExitSetup)
+	}
+	reports, err := direction.Pairs(ctx, root, m)
+	if err != nil {
+		return cli.Exit(err.Error(), check.ExitSetup)
+	}
+	for _, r := range reports {
+		if _, err := fmt.Fprintf(cmd.Root().Writer, "%s\t%s\tapp: %s\tprototype: %s\n", r.Pair, r.Status, strings.Join(r.AppFiles, ", "), strings.Join(r.PrototypeFiles, ", ")); err != nil {
+			return fmt.Errorf("write direction: %w", err)
+		}
+	}
+	return nil
+}
+
+func writeTokens(ctx context.Context, cmd *cli.Command) error {
+	root, m, err := load(cmd)
+	if err != nil {
+		return cli.Exit(err.Error(), check.ExitSetup)
+	}
+	changes, err := tokens.Write(ctx, root, m.Parity)
+	if err != nil {
+		return cli.Exit(err.Error(), check.ExitSetup)
+	}
+	for _, c := range changes {
+		if _, err := fmt.Fprintf(cmd.Root().Writer, "%s: %q -> %q\n", c.Token, c.Old, c.New); err != nil {
+			return fmt.Errorf("write token change: %w", err)
+		}
+	}
+	return nil
 }
