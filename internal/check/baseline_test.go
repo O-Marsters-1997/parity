@@ -74,6 +74,14 @@ func TestCompare_newPropertyOnCleanElementRegresses(t *testing.T) {
 	}
 }
 
+func TestCompare_growthOnMismatchedPropertyRegresses(t *testing.T) {
+	m := check.Line{Class: "mismatch", Element: "btn", Property: "width", Context: "default@800"}
+	d := check.Compare(check.PairBaseline{Lines: []check.Line{m}, Causes: 1}, check.PairBaseline{Lines: []check.Line{m, m}, Causes: 1}, false)
+	if d.Verdict != check.VerdictRegressed {
+		t.Errorf("Compare = %s, want regressed (%s)", d.Verdict, d)
+	}
+}
+
 func TestCompare_partialConversion(t *testing.T) {
 	before := check.PairBaseline{Lines: []check.Line{{Class: "missing", Element: "glyph", Context: "default@800", Instance: "tbl", Prototype: 8}}, Causes: 1}
 	after := check.PairBaseline{Lines: []check.Line{

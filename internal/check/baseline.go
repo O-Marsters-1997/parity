@@ -114,23 +114,17 @@ func Compare(before, after PairBaseline, clean bool) Delta {
 	}
 	was, now := count(before.Lines), count(after.Lines)
 	added, resolved := map[site]int{}, map[site]int{}
-	type prop struct{ element, property, context string }
-	mismatchedBefore := map[prop]bool{}
-	for l := range was {
-		if l.Class == classMismatch {
-			mismatchedBefore[prop{l.Element, l.Property, l.Context}] = true
-		}
-	}
 	regression := false
 	for l, n := range now {
-		grew := n > was[l]
 		s := site{l.Element, l.Context}
 		if l.Class == classMismatch {
 			added[s] += max(0, n-was[l])
-			regression = regression || grew && missingUnits[s] == 0 && !mismatchedBefore[prop{l.Element, l.Property, l.Context}]
-		} else {
-			d.Added += max(0, n-was[l])
-			regression = regression || grew
+			if n > was[l] && missingUnits[s] == 0 {
+				regression = true
+			}
+		} else if n > was[l] {
+			d.Added += n - was[l]
+			regression = true
 		}
 	}
 	for l, n := range was {
