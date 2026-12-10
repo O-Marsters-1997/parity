@@ -142,6 +142,11 @@ func Run(ctx context.Context, o Options) (int, error) {
 	}
 
 	r := &report{o: o, seen: map[string]bool{}}
+	if w := r.refWarning(ctx); w != "" {
+		if _, err := fmt.Fprintln(o.Out, w); err != nil {
+			return ExitSetup, fmt.Errorf("write report: %w", err)
+		}
+	}
 	if o.Baseline != "" {
 		old, err := ReadBaseline(o.Baseline)
 		if err != nil {
@@ -202,6 +207,9 @@ type report struct {
 	pairs    []*pairStats
 	cur      *pairStats
 	old      *Baseline
+
+	protoHead  string
+	protoDirty bool
 }
 
 type pairStats struct {
