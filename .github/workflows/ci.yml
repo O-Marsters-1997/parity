@@ -16,9 +16,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      # playwright-go v0.5700.1's driver CDN returns 404: https://github.com/O-Marsters-1997/parity/issues/2
-      - run: go test -race $(go list ./... | grep -v -e /internal/browser -e '/internal/check$')
-      - run: go test -race -skip '^(TestRun|TestRun_pairsRepeatedInstancesByContext)$' ./internal/check
+      - run: go run github.com/mxschmitt/playwright-go/cmd/playwright install --with-deps chromium
+      - run: go test -race ./...
       - run: go test -tags=e2e ./e2e/...
 
   lint:

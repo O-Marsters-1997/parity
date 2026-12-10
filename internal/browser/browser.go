@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/playwright-community/playwright-go"
+	"github.com/mxschmitt/playwright-go"
 
 	"github.com/O-Marsters-1997/parity/internal/compare"
 	"github.com/O-Marsters-1997/parity/internal/fixture"

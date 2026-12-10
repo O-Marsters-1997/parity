@@ -32,15 +32,11 @@ go install github.com/O-Marsters-1997/parity/cmd/parity@latest
 `parity` needs a Playwright Chromium. Install it once:
 
 ```sh
-go run github.com/playwright-community/playwright-go/cmd/playwright@v0.5700.1 install chromium
+go run github.com/mxschmitt/playwright-go/cmd/playwright@v0.6401.0 install chromium
 ```
 
-From a clone, `just install-browser` does the same.
-
-> [!WARNING]
-> This install currently fails on a machine without a cached driver: the CDN that served
-> Playwright 1.57.0's driver is gone. [#2](https://github.com/O-Marsters-1997/parity/issues/2)
-> tracks the fix.
+From a clone, `just install-browser` does the same. On a fresh Linux CI runner, add `--with-deps`
+before `chromium` to install Chromium's system libraries too.
 
 ## Usage
 
