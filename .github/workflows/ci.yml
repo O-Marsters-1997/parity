@@ -17,7 +17,8 @@ jobs:
         with:
           go-version-file: go.mod
       # playwright-go v0.5700.1's driver CDN returns 404: https://github.com/O-Marsters-1997/parity/issues/2
-      - run: go test -race $(go list ./... | grep -v /internal/browser)
+      - run: go test -race $(go list ./... | grep -v -e /internal/browser -e '/internal/check$')
+      - run: go test -race -skip '^TestRun' ./internal/check
       - run: go test -tags=e2e ./e2e/...
 
   lint:
