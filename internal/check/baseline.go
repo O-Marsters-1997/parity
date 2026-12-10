@@ -36,8 +36,9 @@ type PairBaseline struct {
 }
 
 type Baseline struct {
-	Version string                  `json:"version"`
-	Pairs   map[string]PairBaseline `json:"pairs"`
+	Version         string                  `json:"version"`
+	PrototypeCommit string                  `json:"prototype_commit,omitempty"`
+	Pairs           map[string]PairBaseline `json:"pairs"`
 }
 
 func ReadBaseline(path string) (Baseline, error) {
@@ -132,7 +133,7 @@ func (d Delta) String() string {
 }
 
 func (r *report) snapshot() Baseline {
-	b := Baseline{Version: r.o.Version, Pairs: map[string]PairBaseline{}}
+	b := Baseline{Version: r.o.Version, PrototypeCommit: r.protoHead, Pairs: map[string]PairBaseline{}}
 	for _, s := range r.pairs {
 		b.Pairs[s.id] = s.baseline()
 	}
@@ -165,6 +166,9 @@ func (r *report) baselineLines() ([]string, error) {
 	var out []string
 	if old.Version != b.Version {
 		out = append(out, fmt.Sprintf("baseline: written by parity %s, this is %s; compare with care", old.Version, b.Version))
+	}
+	if old.PrototypeCommit != "" && b.PrototypeCommit != "" && old.PrototypeCommit != b.PrototypeCommit {
+		out = append(out, fmt.Sprintf("baseline: measured against prototype %s, this is %s; compare with care", old.PrototypeCommit, b.PrototypeCommit))
 	}
 	for _, s := range r.pairs {
 		before, ok := old.Pairs[s.id]
