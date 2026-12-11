@@ -43,7 +43,7 @@ func (r *report) writeJSON(exit int) error {
 			Counts: Counts{
 				Mismatches: s.mismatches, Missing: s.missing, Unmapped: s.unmapped,
 				Unserved: s.unserved, DataMismatch: s.data, Stale: s.stale,
-					ContextDiffs: s.contextDiffs,
+				ContextDiffs: s.contextDiffs,
 			},
 			Causes:   described,
 			Lines:    s.baseline().Lines,

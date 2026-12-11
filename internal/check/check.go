@@ -220,14 +220,14 @@ type report struct {
 }
 
 type pairStats struct {
-	id                                                   string
+	id                                                                 string
 	mismatches, missing, unmapped, unserved, data, stale, contextDiffs int
-	elements, props                                      map[string]int
-	order                                                []string
-	found                                                []compare.Mismatch
-	keys                                                 []Line
-	failed                                               bool
-	delta                                                *Delta
+	elements, props                                                    map[string]int
+	order                                                              []string
+	found                                                              []compare.Mismatch
+	keys                                                               []Line
+	failed                                                             bool
+	delta                                                              *Delta
 }
 
 func (r *report) pair(ctx context.Context, p manifest.Pair, appURL string, fx fixture.Fixture) error {
