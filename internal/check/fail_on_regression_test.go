@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/O-Marsters-1997/parity/internal/baseline"
 	"github.com/O-Marsters-1997/parity/internal/check"
 	"github.com/O-Marsters-1997/parity/internal/compare"
 )
@@ -11,12 +12,12 @@ import (
 func TestRun_failOnRegression(t *testing.T) {
 	run := homePairRunner(t)
 	dir := t.TempDir()
-	baseline := filepath.Join(dir, "home.json")
-	if _, err := run(button("40px", "20px"), check.Options{WriteBaseline: baseline}); err != nil {
+	home := filepath.Join(dir, "home.json")
+	if _, err := run(button("40px", "20px"), check.Options{WriteBaseline: home}); err != nil {
 		t.Fatal(err)
 	}
 	otherPair := filepath.Join(dir, "other.json")
-	if err := check.WriteBaseline(otherPair, check.Baseline{Pairs: map[string]check.PairBaseline{}}); err != nil {
+	if err := baseline.Write(otherPair, baseline.Baseline{Pairs: map[string]baseline.PairBaseline{}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -27,11 +28,11 @@ func TestRun_failOnRegression(t *testing.T) {
 		failOn   bool
 		want     int
 	}{
-		{"stalled passes the gate", button("40px", "20px"), baseline, true, check.ExitPass},
-		{"clean passes the gate", protoButton, baseline, true, check.ExitPass},
-		{"regressed fails the gate", button("40px", "30px"), baseline, true, check.ExitMismatch},
+		{"stalled passes the gate", button("40px", "20px"), home, true, check.ExitPass},
+		{"clean passes the gate", protoButton, home, true, check.ExitPass},
+		{"regressed fails the gate", button("40px", "30px"), home, true, check.ExitMismatch},
 		{"pair missing from baseline fails on any mismatch", button("40px", "20px"), otherPair, true, check.ExitMismatch},
-		{"without the gate any mismatch fails", button("40px", "20px"), baseline, false, check.ExitMismatch},
+		{"without the gate any mismatch fails", button("40px", "20px"), home, false, check.ExitMismatch},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

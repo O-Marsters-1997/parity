@@ -3,6 +3,8 @@ package check
 import (
 	"encoding/json"
 	"fmt"
+
+	"github.com/O-Marsters-1997/parity/internal/baseline"
 )
 
 type Report struct {
@@ -11,12 +13,12 @@ type Report struct {
 }
 
 type PairReport struct {
-	ID       string   `json:"id"`
-	Failed   bool     `json:"failed"`
-	Counts   Counts   `json:"counts"`
-	Causes   []string `json:"causes"`
-	Lines    []Line   `json:"lines"`
-	Baseline *Delta   `json:"baseline,omitempty"`
+	ID       string          `json:"id"`
+	Failed   bool            `json:"failed"`
+	Counts   Counts          `json:"counts"`
+	Causes   []string        `json:"causes"`
+	Lines    []baseline.Line `json:"lines"`
+	Baseline *baseline.Delta `json:"baseline,omitempty"`
 }
 
 type Counts struct {
@@ -26,6 +28,7 @@ type Counts struct {
 	Unserved     int `json:"unserved"`
 	DataMismatch int `json:"data_mismatch"`
 	Stale        int `json:"stale"`
+	ContextDiffs int `json:"context_differs"`
 }
 
 func (r *report) writeJSON(exit int) error {
@@ -42,6 +45,7 @@ func (r *report) writeJSON(exit int) error {
 			Counts: Counts{
 				Mismatches: s.mismatches, Missing: s.missing, Unmapped: s.unmapped,
 				Unserved: s.unserved, DataMismatch: s.data, Stale: s.stale,
+				ContextDiffs: s.contextDiffs,
 			},
 			Causes:   described,
 			Lines:    s.baseline().Lines,
