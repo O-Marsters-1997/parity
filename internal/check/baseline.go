@@ -114,11 +114,17 @@ func Compare(before, after PairBaseline, clean bool) Delta {
 	}
 	was, now := count(before.Lines), count(after.Lines)
 	added, resolved := map[site]int{}, map[site]int{}
+	regression := false
 	for l, n := range now {
+		s := site{l.Element, l.Context}
 		if l.Class == classMismatch {
-			added[site{l.Element, l.Context}] += max(0, n-was[l])
-		} else {
-			d.Added += max(0, n-was[l])
+			added[s] += max(0, n-was[l])
+			if n > was[l] && missingUnits[s] == 0 {
+				regression = true
+			}
+		} else if n > was[l] {
+			d.Added += n - was[l]
+			regression = true
 		}
 	}
 	for l, n := range was {
@@ -128,8 +134,10 @@ func Compare(before, after PairBaseline, clean bool) Delta {
 			d.Resolved += max(0, n-now[l])
 		}
 	}
+	newlyMeasured := false
 	for s, n := range added {
 		d.Added += n - converted[s]
+		newlyMeasured = newlyMeasured || missingUnits[s] > 0 && n > converted[s]
 	}
 	for s, n := range resolved {
 		d.Resolved += max(0, n-converted[s])
@@ -137,9 +145,9 @@ func Compare(before, after PairBaseline, clean bool) Delta {
 	switch {
 	case clean:
 		d.Verdict = VerdictPass
-	case d.Added > 0:
+	case regression:
 		d.Verdict = VerdictRegressed
-	case d.After < d.Before || d.CausesNow < d.CausesBefore || d.Resolved > 0:
+	case d.After < d.Before || d.CausesNow < d.CausesBefore || d.Resolved > 0 || newlyMeasured:
 		d.Verdict = VerdictProgress
 	default:
 		d.Verdict = VerdictStalled

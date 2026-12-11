@@ -52,6 +52,36 @@ func TestCompare_perInstanceMiss(t *testing.T) {
 	}
 }
 
+func TestCompare_newlyMeasuredIsProgress(t *testing.T) {
+	before := check.PairBaseline{Lines: []check.Line{{Class: "missing", Element: "glyph", Context: "default@800"}}, Causes: 1}
+	var after []check.Line
+	for _, p := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
+		after = append(after, check.Line{Class: "mismatch", Element: "glyph", Property: p, Context: "default@800"})
+	}
+	d := check.Compare(before, check.PairBaseline{Lines: after, Causes: 1}, false)
+	if d.Verdict != check.VerdictProgress {
+		t.Errorf("Compare = %s, want progress (%s)", d.Verdict, d)
+	}
+}
+
+func TestCompare_newPropertyOnCleanElementRegresses(t *testing.T) {
+	match := check.Line{Class: "mismatch", Element: "btn", Property: "width", Context: "default@800"}
+	added := check.Line{Class: "mismatch", Element: "row", Property: "top", Context: "default@800"}
+	before := check.PairBaseline{Lines: []check.Line{match, match, match}, Causes: 3}
+	d := check.Compare(before, check.PairBaseline{Lines: []check.Line{match, added}, Causes: 2}, false)
+	if d.Verdict != check.VerdictRegressed {
+		t.Errorf("Compare = %s, want regressed (%s)", d.Verdict, d)
+	}
+}
+
+func TestCompare_growthOnMismatchedPropertyRegresses(t *testing.T) {
+	m := check.Line{Class: "mismatch", Element: "btn", Property: "width", Context: "default@800"}
+	d := check.Compare(check.PairBaseline{Lines: []check.Line{m}, Causes: 1}, check.PairBaseline{Lines: []check.Line{m, m}, Causes: 1}, false)
+	if d.Verdict != check.VerdictRegressed {
+		t.Errorf("Compare = %s, want regressed (%s)", d.Verdict, d)
+	}
+}
+
 func TestCompare_partialConversion(t *testing.T) {
 	before := check.PairBaseline{Lines: []check.Line{{Class: "missing", Element: "glyph", Context: "default@800", Instance: "tbl", Prototype: 8}}, Causes: 1}
 	after := check.PairBaseline{Lines: []check.Line{
