@@ -12,6 +12,7 @@ Glossary of the terms this project uses. Add an entry when a word acquires a spe
 | fixture | A pair's command whose JSON stdout `parity` serves to the app's `/api/*` requests, so both sides show the same data. |
 | mismatch | A mapped element whose measured property (layout, spacing, type, colour) differs between the two sides. |
 | missing | A mapped element that one side does not render. |
+| context-differs | Instances of a mapped element that match by box but sit under differently named contexts on each side. Counted apart from missing. |
 | unmapped | A class on one side with no element mapping. It fails the check only when listed in `required`. |
 | unserved | An `/api/*` URL the app requested that the fixture did not answer. |
 | data-mismatch | The two sides render different text, so they show different data and the other lines can't be trusted. |

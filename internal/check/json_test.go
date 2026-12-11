@@ -61,8 +61,8 @@ func TestRun_contextDiffCounts(t *testing.T) {
 		if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 			t.Fatalf("decode %q: %v", out.String(), err)
 		}
-		if len(got.Pairs) != 1 {
-			t.Fatalf("Run JSON pairs = %d, want 1", len(got.Pairs))
+		if got.Exit != check.ExitMismatch || len(got.Pairs) != 1 {
+			t.Fatalf("Run JSON exit = %d with %d pairs, want %d with 1", got.Exit, len(got.Pairs), check.ExitMismatch)
 		}
 		if diff := cmp.Diff(check.Counts{ContextDiffs: 1}, got.Pairs[0].Counts); diff != "" {
 			t.Errorf("Run JSON counts mismatch (-want +got):\n%s", diff)
