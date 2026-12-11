@@ -1,0 +1,177 @@
+package baseline_test
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/O-Marsters-1997/parity/internal/baseline"
+	"github.com/O-Marsters-1997/parity/internal/compare"
+)
+
+func judgePair(before, after []baseline.Line, clean bool) baseline.Delta {
+	old := baseline.Baseline{Pairs: map[string]baseline.PairBaseline{"p": {Lines: before, Causes: len(before)}}}
+	now := baseline.Baseline{Pairs: map[string]baseline.PairBaseline{"p": {Lines: after, Causes: len(after)}}}
+	return baseline.Judge(old, now, map[string]baseline.PairStatus{"p": {Clean: clean}}).Deltas["p"]
+}
+
+func TestJudge(t *testing.T) {
+	missing := baseline.Line{Class: baseline.ClassMissing, Element: "row", Context: "default@800"}
+	mismatch := baseline.Line{Class: baseline.ClassMismatch, Element: "row", Property: "top", Context: "default@800"}
+	other := baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800"}
+	extra := baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "height", Context: "default@800"}
+
+	tests := []struct {
+		name          string
+		before, after []baseline.Line
+		clean         bool
+		want          baseline.Verdict
+		converted     int
+	}{
+		{"clean", []baseline.Line{other}, nil, true, baseline.VerdictPass, 0},
+		{"fewer lines", []baseline.Line{other, extra}, []baseline.Line{other}, false, baseline.VerdictProgress, 0},
+		{"same lines", []baseline.Line{other}, []baseline.Line{other}, false, baseline.VerdictStalled, 0},
+		{"new line", []baseline.Line{other}, []baseline.Line{other, extra}, false, baseline.VerdictRegressed, 0},
+		{"missing becomes mismatch", []baseline.Line{missing, other}, []baseline.Line{mismatch, other}, false, baseline.VerdictStalled, 1},
+		{"every converted line counts", []baseline.Line{missing, missing, missing}, []baseline.Line{mismatch, mismatch, mismatch}, false, baseline.VerdictStalled, 3},
+		{"conversion alongside a fix", []baseline.Line{missing, extra}, []baseline.Line{mismatch}, false, baseline.VerdictProgress, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := judgePair(tt.before, tt.after, tt.clean)
+			if d.Verdict != tt.want || d.Converted != tt.converted {
+				t.Errorf("Judge = %s (%s), want %s with %d converted", d.Verdict, d, tt.want, tt.converted)
+			}
+		})
+	}
+}
+
+func TestJudge_missingUnits(t *testing.T) {
+	glyph := baseline.Line{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800", Instance: "tbl", MissingUnits: 8}
+	wide := func(property string) baseline.Line {
+		return baseline.Line{Class: baseline.ClassMismatch, Element: "glyph", Property: property, Context: "default@800"}
+	}
+
+	t.Run("a missing line stands for its units", func(t *testing.T) {
+		var after []baseline.Line
+		for range 8 {
+			after = append(after, wide("width"))
+		}
+		d := judgePair([]baseline.Line{glyph}, after, false)
+		if d.Converted != 8 || d.Verdict != baseline.VerdictStalled {
+			t.Errorf("Judge = %s (%s), want 8 converted and stalled", d.Verdict, d)
+		}
+	})
+	t.Run("a zero count reads as one unit", func(t *testing.T) {
+		bare := baseline.Line{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800"}
+		d := judgePair([]baseline.Line{bare}, []baseline.Line{wide("width")}, false)
+		if d.Converted != 1 {
+			t.Errorf("Judge converted = %d, want 1", d.Converted)
+		}
+	})
+	t.Run("newly measured mismatches are progress", func(t *testing.T) {
+		bare := baseline.Line{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800"}
+		d := judgePair([]baseline.Line{bare}, []baseline.Line{wide("width"), wide("height")}, false)
+		if d.Verdict != baseline.VerdictProgress {
+			t.Errorf("Judge verdict = %s, want progress", d.Verdict)
+		}
+	})
+}
+
+func TestJudge_repeatedLines(t *testing.T) {
+	match := baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800"}
+	added := baseline.Line{Class: baseline.ClassMismatch, Element: "row", Property: "top", Context: "default@800"}
+
+	if d := judgePair([]baseline.Line{match, match, match}, []baseline.Line{match, added}, false); d.Verdict != baseline.VerdictRegressed {
+		t.Errorf("a new line beside fewer repeats = %s, want regressed", d.Verdict)
+	}
+	if d := judgePair([]baseline.Line{match}, []baseline.Line{match, match}, false); d.Verdict != baseline.VerdictRegressed {
+		t.Errorf("a repeated line = %s, want regressed", d.Verdict)
+	}
+}
+
+func TestJudge_run(t *testing.T) {
+	old := baseline.Baseline{Version: "v1", PrototypeCommit: "aaa", Pairs: map[string]baseline.PairBaseline{"home": {}}}
+	now := baseline.Baseline{Version: "v2", PrototypeCommit: "bbb", Pairs: map[string]baseline.PairBaseline{"home": {}}}
+
+	t.Run("drift is data", func(t *testing.T) {
+		j := baseline.Judge(old, now, map[string]baseline.PairStatus{"home": {Clean: true}})
+		if j.VersionDrift == nil || j.PrototypeDrift == nil || j.Regressed {
+			t.Errorf("Judge = %+v, want both drifts and no regression", j)
+		}
+	})
+	t.Run("a pair with no baseline regresses only if it failed", func(t *testing.T) {
+		clean := baseline.Judge(old, now, map[string]baseline.PairStatus{"new": {Clean: true}})
+		failed := baseline.Judge(old, now, map[string]baseline.PairStatus{"new": {}})
+		if !clean.NoBaseline["new"] || clean.Regressed || !failed.Regressed {
+			t.Errorf("clean = %+v, failed = %+v", clean, failed)
+		}
+	})
+	t.Run("a data-mismatch regresses", func(t *testing.T) {
+		j := baseline.Judge(old, now, map[string]baseline.PairStatus{"home": {Clean: true, DataMismatch: true}})
+		if !j.Regressed {
+			t.Error("Judge did not regress a data-mismatch")
+		}
+	})
+}
+
+func TestLines(t *testing.T) {
+	res := compare.Result{
+		Mismatches:        []compare.Mismatch{{Element: "row", Property: "top", State: "open", Width: 400}},
+		Missing:           []compare.Miss{{Element: "glyph", Context: "tbl", Prototype: 8}},
+		ContextDiffs:      []string{"x"},
+		Unserved:          []string{"/u"},
+		TagGaps:           []string{"g"},
+		UnmappedApp:       []string{"a"},
+		UnmappedPrototype: []string{"p"},
+	}
+	want := []baseline.Line{
+		{Class: baseline.ClassMismatch, Element: "row", Property: "top", Context: "open@400"},
+		{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800", Instance: "tbl", MissingUnits: 8},
+		{Class: baseline.ClassContext, Element: "x", Context: "default@800"},
+		{Class: baseline.ClassUnserved, Element: "/u", Context: "default@800"},
+		{Class: baseline.ClassUnmapped, Element: "tag gap g"},
+		{Class: baseline.ClassUnmapped, Element: "app a"},
+		{Class: baseline.ClassUnmapped, Element: "prototype p"},
+	}
+	if diff := cmp.Diff(want, baseline.Lines(baseline.Cell{State: "default", Width: 800}, res)); diff != "" {
+		t.Errorf("Lines (-want +got):\n%s", diff)
+	}
+}
+
+func TestNewPair(t *testing.T) {
+	u := baseline.Line{Class: baseline.ClassUnmapped, Element: "app x"}
+	m := baseline.Line{Class: baseline.ClassMismatch, Element: "row"}
+	got := baseline.NewPair([]baseline.Line{u, m, u}, 2)
+	want := baseline.PairBaseline{Lines: []baseline.Line{m, u}, Causes: 2}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("NewPair (-want +got):\n%s", diff)
+	}
+}
+
+func TestBaseline_roundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "b.json")
+	want := baseline.Baseline{Version: "v1", Pairs: map[string]baseline.PairBaseline{"home": {Lines: []baseline.Line{{Class: baseline.ClassMissing, Element: "row", MissingUnits: 3}}, Causes: 1}}}
+	if err := baseline.Write(path, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := baseline.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("Read (-want +got):\n%s", diff)
+	}
+}
+
+func TestLine_jsonKeys(t *testing.T) {
+	var l baseline.Line
+	if err := json.Unmarshal([]byte(`{"class":"missing","element":"row","instance":"t","prototype":4}`), &l); err != nil {
+		t.Fatal(err)
+	}
+	if l.MissingUnits != 4 || l.Instance != "t" {
+		t.Errorf("Unmarshal = %+v, want prototype key read into MissingUnits", l)
+	}
+}

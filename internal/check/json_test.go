@@ -10,18 +10,19 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 
+	"github.com/O-Marsters-1997/parity/internal/baseline"
 	"github.com/O-Marsters-1997/parity/internal/check"
 )
 
 func TestRun_json(t *testing.T) {
 	run := homePairRunner(t)
-	baseline := filepath.Join(t.TempDir(), "home.json")
-	if _, err := run(button("40px", "20px"), check.Options{WriteBaseline: baseline}); err != nil {
+	home := filepath.Join(t.TempDir(), "home.json")
+	if _, err := run(button("40px", "20px"), check.Options{WriteBaseline: home}); err != nil {
 		t.Fatal(err)
 	}
 
 	var out bytes.Buffer
-	code, err := run(button("40px", "20px"), check.Options{JSON: true, Baseline: baseline, Out: &out})
+	code, err := run(button("40px", "20px"), check.Options{JSON: true, Baseline: home, Out: &out})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,8 +35,8 @@ func TestRun_json(t *testing.T) {
 		ID:       "home",
 		Failed:   true,
 		Counts:   check.Counts{Mismatches: 1},
-		Lines:    []check.Line{{Class: "mismatch", Element: "btn", Property: "width", Context: "default@800"}},
-		Baseline: &check.Delta{Before: 1, After: 1, CausesBefore: 1, CausesNow: 1, Verdict: check.VerdictStalled},
+		Lines:    []baseline.Line{{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800"}},
+		Baseline: &baseline.Delta{Before: 1, After: 1, CausesBefore: 1, CausesNow: 1, Verdict: baseline.VerdictStalled},
 	}}}
 	if diff := cmp.Diff(want, got, cmpopts.IgnoreFields(check.PairReport{}, "Causes")); diff != "" {
 		t.Errorf("Run JSON report mismatch (-want +got):\n%s", diff)
