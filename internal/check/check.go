@@ -221,7 +221,7 @@ type report struct {
 
 type pairStats struct {
 	id                                                   string
-	mismatches, missing, unmapped, unserved, data, stale int
+	mismatches, missing, unmapped, unserved, data, stale, contextDiffs int
 	elements, props                                      map[string]int
 	order                                                []string
 	found                                                []compare.Mismatch
@@ -276,10 +276,10 @@ func (r *report) pair(ctx context.Context, p manifest.Pair, appURL string, fx fi
 		}
 		for _, c := range res.ContextDiffs {
 			r.cur.keys = append(r.cur.keys, Line{Class: classContext, Element: c, Context: fmt.Sprintf("%s@%d", st.Name, w)})
-			r.warn(true, &r.cur.missing, "context differs: %s %s", c, where)
+			r.warn(true, &r.cur.contextDiffs, "context differs: %s %s", c, where)
 		}
 		for _, u := range res.Unserved {
-			r.cur.keys = append(r.cur.keys, Line{Class: "unserved", Element: u, Context: fmt.Sprintf("%s@%d", st.Name, w)})
+			r.cur.keys = append(r.cur.keys, Line{Class: classUnserved, Element: u, Context: fmt.Sprintf("%s@%d", st.Name, w)})
 			r.warn(true, &r.cur.unserved, "unserved %s %s", u, where)
 		}
 		for _, name := range res.TagGaps {
@@ -439,8 +439,8 @@ func (r *report) warn(fails bool, count *int, format string, args ...any) {
 }
 
 func (s *pairStats) summary() []string {
-	out := []string{fmt.Sprintf("%s: %d mismatches, %d missing, %d unmapped, %d unserved, %d data-mismatch",
-		s.id, s.mismatches, s.missing, s.unmapped, s.unserved, s.data)}
+	out := []string{fmt.Sprintf("%s: %d mismatches, %d missing, %d unmapped, %d unserved, %d data-mismatch, %d context-differs",
+		s.id, s.mismatches, s.missing, s.unmapped, s.unserved, s.data, s.contextDiffs)}
 	for _, c := range []struct {
 		label  string
 		counts map[string]int

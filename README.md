@@ -47,7 +47,7 @@ parity check --pair session --summary
 ```
 
 ```text
-session: 138 mismatches, 46 missing, 152 unmapped, 0 unserved, 0 data-mismatch
+session: 138 mismatches, 46 missing, 152 unmapped, 0 unserved, 0 data-mismatch, 0 context-differs
 ```
 
 Record a baseline, then compare later runs with it:
@@ -61,8 +61,8 @@ parity check --pair session --summary --baseline design/parity/session.json
 session: regressed: lines 262 -> 329 (+67), causes 15 -> 26, converted 0, added 82, resolved 15
 ```
 
-`check` exits 1 on any mismatch, missing element, unserved URL, data-mismatch or unmapped `required`
-class, 2 on a setup error, and 0 otherwise. The baseline verdict is printed and does not change the exit code.
+`check` exits 1 on any mismatch, missing element, context difference, unserved URL, data-mismatch or
+unmapped `required` class, 2 on a setup error, and 0 otherwise. The baseline verdict is printed and does not change the exit code.
 
 To gate CI on an app that still has known mismatches, add `--fail-on-regression`. Then `check`
 exits 1 only when a pair regressed, a pair shows a data-mismatch, or a pair with no entry in the
@@ -74,7 +74,7 @@ parity check --baseline design/parity/session.json --fail-on-regression
 
 For tools, add `--json`. `check` then prints one JSON object in place of the text report. It holds
 the exit code and, for each pair, its counts, causes and lines, plus its verdict when a baseline
-was given. The exit code is the same either way.
+was given. A `context differs` line counts under `context_differs`, never under `missing`. The exit code is the same either way.
 
 The other commands:
 

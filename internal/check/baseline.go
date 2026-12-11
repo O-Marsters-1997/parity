@@ -22,6 +22,7 @@ const (
 	classMissing  = "missing"
 	classContext  = "context"
 	classUnmapped = "unmapped"
+	classUnserved = "unserved"
 )
 
 type Line struct {
