@@ -20,6 +20,7 @@ const (
 const (
 	classMismatch = "mismatch"
 	classMissing  = "missing"
+	classContext  = "context"
 	classUnmapped = "unmapped"
 )
 
@@ -28,6 +29,9 @@ type Line struct {
 	Element  string `json:"element"`
 	Property string `json:"property,omitempty"`
 	Context  string `json:"context,omitempty"`
+
+	Instance  string `json:"instance,omitempty"`
+	Prototype int    `json:"prototype,omitempty"`
 }
 
 type PairBaseline struct {
@@ -36,8 +40,9 @@ type PairBaseline struct {
 }
 
 type Baseline struct {
-	Version string                  `json:"version"`
-	Pairs   map[string]PairBaseline `json:"pairs"`
+	Version         string                  `json:"version"`
+	PrototypeCommit string                  `json:"prototype_commit,omitempty"`
+	Pairs           map[string]PairBaseline `json:"pairs"`
 }
 
 func ReadBaseline(path string) (Baseline, error) {
@@ -82,18 +87,26 @@ func Compare(before, after PairBaseline, clean bool) Delta {
 		CausesBefore: before.Causes, CausesNow: after.Causes,
 	}
 	type site struct{ element, context string }
-	wasMissing := map[site]bool{}
+	missingUnits := map[site]int{}
+	mismatchBefore, mismatchAfter := map[site]int{}, map[site]int{}
 	for _, l := range before.Lines {
-		if l.Class == classMissing {
-			wasMissing[site{l.Element, l.Context}] = true
+		s := site{l.Element, l.Context}
+		switch l.Class {
+		case classMissing:
+			missingUnits[s] += max(1, l.Prototype)
+		case classMismatch:
+			mismatchBefore[s]++
 		}
 	}
-	converted := map[site]bool{}
 	for _, l := range after.Lines {
-		s := site{l.Element, l.Context}
-		if l.Class == classMismatch && wasMissing[s] {
-			converted[s] = true
+		if l.Class == classMismatch {
+			mismatchAfter[site{l.Element, l.Context}]++
 		}
+	}
+	converted := map[site]int{}
+	for s, units := range missingUnits {
+		converted[s] = min(units, max(0, mismatchAfter[s]-mismatchBefore[s]))
+		d.Converted += converted[s]
 	}
 	count := func(ls []Line) map[Line]int {
 		m := map[Line]int{}
@@ -103,25 +116,41 @@ func Compare(before, after PairBaseline, clean bool) Delta {
 		return m
 	}
 	was, now := count(before.Lines), count(after.Lines)
+	added, resolved := map[site]int{}, map[site]int{}
+	regression := false
 	for l, n := range now {
-		if l.Class == classMismatch && converted[site{l.Element, l.Context}] {
-			continue
+		s := site{l.Element, l.Context}
+		if l.Class == classMismatch {
+			added[s] += max(0, n-was[l])
+			if n > was[l] && missingUnits[s] == 0 {
+				regression = true
+			}
+		} else if n > was[l] {
+			d.Added += n - was[l]
+			regression = true
 		}
-		d.Added += max(0, n-was[l])
 	}
 	for l, n := range was {
-		if l.Class == classMissing && converted[site{l.Element, l.Context}] {
-			d.Converted += n
-			continue
+		if l.Class == classMissing {
+			resolved[site{l.Element, l.Context}] += max(1, l.Prototype) * max(0, n-now[l])
+		} else {
+			d.Resolved += max(0, n-now[l])
 		}
-		d.Resolved += max(0, n-now[l])
+	}
+	newlyMeasured := false
+	for s, n := range added {
+		d.Added += n - converted[s]
+		newlyMeasured = newlyMeasured || missingUnits[s] > 0 && n > converted[s]
+	}
+	for s, n := range resolved {
+		d.Resolved += max(0, n-converted[s])
 	}
 	switch {
 	case clean:
 		d.Verdict = VerdictPass
-	case d.Added > 0:
+	case regression:
 		d.Verdict = VerdictRegressed
-	case d.After < d.Before || d.CausesNow < d.CausesBefore || d.Resolved > 0:
+	case d.After < d.Before || d.CausesNow < d.CausesBefore || d.Resolved > 0 || newlyMeasured:
 		d.Verdict = VerdictProgress
 	default:
 		d.Verdict = VerdictStalled
@@ -135,7 +164,7 @@ func (d Delta) String() string {
 }
 
 func (r *report) snapshot() Baseline {
-	b := Baseline{Version: r.o.Version, Pairs: map[string]PairBaseline{}}
+	b := Baseline{Version: r.o.Version, PrototypeCommit: r.protoHead, Pairs: map[string]PairBaseline{}}
 	for _, s := range r.pairs {
 		b.Pairs[s.id] = s.baseline()
 	}
@@ -148,7 +177,7 @@ func (s *pairStats) baseline() PairBaseline {
 		lines = append(lines, Line{Class: classMismatch, Element: m.Element, Property: string(m.Property), Context: fmt.Sprintf("%s@%d", m.State, m.Width)})
 	}
 	slices.SortFunc(lines, func(a, b Line) int {
-		return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context))
+		return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context), cmp.Compare(a.Instance, b.Instance))
 	})
 	lines = slices.CompactFunc(lines, func(a, b Line) bool { return a == b && a.Class == classUnmapped })
 	return PairBaseline{Lines: lines, Causes: len(s.causes())}
@@ -168,6 +197,9 @@ func (r *report) baselineLines() ([]string, error) {
 	var out []string
 	if old.Version != b.Version {
 		out = append(out, fmt.Sprintf("baseline: written by parity %s, this is %s; compare with care", old.Version, b.Version))
+	}
+	if old.PrototypeCommit != "" && b.PrototypeCommit != "" && old.PrototypeCommit != b.PrototypeCommit {
+		out = append(out, fmt.Sprintf("baseline: measured against prototype %s, this is %s; compare with care", old.PrototypeCommit, b.PrototypeCommit))
 	}
 	for _, s := range r.pairs {
 		before, ok := old.Pairs[s.id]

@@ -1,6 +1,7 @@
 package compare
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
@@ -65,9 +66,22 @@ type Mismatch struct {
 	Within    string // mapped ancestor whose shift explains a top or left mismatch
 }
 
+type Miss struct {
+	Element        string
+	Context        string
+	App, Prototype int
+}
+
+func (m Miss) String() string {
+	if m.App == 0 && m.Prototype == 0 {
+		return m.Element
+	}
+	return fmt.Sprintf("%s in %q (app %d, prototype %d)", m.Element, m.Context, m.App, m.Prototype)
+}
+
 type Result struct {
 	Mismatches        []Mismatch
-	Missing           []string // element names not found on one side or both
+	Missing           []Miss
 	ContextDiffs      []string // leftover instances paired across differently named contexts
 	Stale             []manifest.KnownDiff
 	UnmappedApp       []string
@@ -98,7 +112,7 @@ func Compare(state string, width int, app, prototype Snapshot, known []manifest.
 	for _, name := range slices.Sorted(maps.Keys(names)) {
 		as, ps := instances(app, name), instances(prototype, name)
 		if len(as) == 0 || len(ps) == 0 {
-			res.Missing = append(res.Missing, name)
+			res.Missing = append(res.Missing, Miss{Element: name})
 			continue
 		}
 		contexts := map[string]bool{}
@@ -109,31 +123,35 @@ func Compare(state string, width int, app, prototype Snapshot, known []manifest.
 		extraApp, extraProto := map[string][]Node{}, map[string][]Node{}
 		for _, ctx := range ctxs {
 			ac, pc := inContext(as, ctx), inContext(ps, ctx)
-			n := min(len(ac), len(pc))
-			for i := range n {
-				compareNode(&res, used, name, state, width, ac[i], pc[i], known)
+			pairs, ea, ep := pairByPosition(ac, pc)
+			for _, pr := range pairs {
+				compareNode(&res, used, name, state, width, pr[0], pr[1], known)
 			}
-			extraApp[ctx], extraProto[ctx] = ac[n:], pc[n:]
+			extraApp[ctx], extraProto[ctx] = ea, ep
 		}
 		for _, x := range ctxs {
-			if len(extraApp[x]) == 0 {
-				continue
-			}
 			for _, y := range ctxs {
-				n := min(len(extraApp[x]), len(extraProto[y]))
-				if n == 0 {
-					continue
+				var keep []Node
+				n := 0
+				for _, a := range extraApp[x] {
+					j := slices.IndexFunc(extraProto[y], func(p Node) bool { return boxesAgree(a, p) })
+					if j < 0 {
+						keep = append(keep, a)
+						continue
+					}
+					compareNode(&res, used, name, state, width, a, extraProto[y][j], known)
+					extraProto[y] = slices.Delete(slices.Clone(extraProto[y]), j, j+1)
+					n++
 				}
-				for i := range n {
-					compareNode(&res, used, name, state, width, extraApp[x][i], extraProto[y][i], known)
+				extraApp[x] = keep
+				if n > 0 {
+					res.ContextDiffs = append(res.ContextDiffs, fmt.Sprintf("%s app %q, prototype %q (%d)", name, x, y, n))
 				}
-				res.ContextDiffs = append(res.ContextDiffs, fmt.Sprintf("%s app %q, prototype %q (%d)", name, x, y, n))
-				extraApp[x], extraProto[y] = extraApp[x][n:], extraProto[y][n:]
 			}
 		}
 		for _, ctx := range ctxs {
 			if len(extraApp[ctx]) != 0 || len(extraProto[ctx]) != 0 {
-				res.Missing = append(res.Missing, fmt.Sprintf("%s in %q (app %d, prototype %d)", name, ctx, len(extraApp[ctx]), len(extraProto[ctx])))
+				res.Missing = append(res.Missing, Miss{Element: name, Context: ctx, App: len(extraApp[ctx]), Prototype: len(extraProto[ctx])})
 			}
 		}
 	}
@@ -157,6 +175,69 @@ func instances(s Snapshot, name string) []Node {
 
 func inContext(ns []Node, ctx string) []Node {
 	return slices.DeleteFunc(slices.Clone(ns), func(n Node) bool { return n.Context != ctx })
+}
+
+func pairByPosition(a, b []Node) (pairs [][2]Node, extraA, extraB []Node) {
+	usedA, usedB := make([]bool, len(a)), make([]bool, len(b))
+	take := func(i, j int) {
+		pairs = append(pairs, [2]Node{a[i], b[j]})
+		usedA[i], usedB[j] = true, true
+	}
+	if allRel(a) && allRel(b) {
+		type cand struct {
+			i, j int
+			d    float64
+		}
+		var cands []cand
+		for i := range a {
+			for j := range b {
+				d := math.Abs(a[i].Rel.Top-b[j].Rel.Top) + math.Abs(a[i].Rel.Left-b[j].Rel.Left)
+				cands = append(cands, cand{i, j, d})
+			}
+		}
+		slices.SortStableFunc(cands, func(x, y cand) int { return cmp.Compare(x.d, y.d) })
+		for _, c := range cands {
+			if !usedA[c.i] && !usedB[c.j] {
+				take(c.i, c.j)
+			}
+		}
+	} else {
+		ia, ib := byPosition(a), byPosition(b)
+		for k := range min(len(ia), len(ib)) {
+			take(ia[k], ib[k])
+		}
+	}
+	return pairs, unpaired(a, usedA), unpaired(b, usedB)
+}
+
+func boxesAgree(a, p Node) bool {
+	return !slices.ContainsFunc(boxProps, func(prop Property) bool { return !equal(prop, a.Props[prop], p.Props[prop]) })
+}
+
+func unpaired(ns []Node, used []bool) []Node {
+	var rest []Node
+	for i, n := range ns {
+		if !used[i] {
+			rest = append(rest, n)
+		}
+	}
+	return rest
+}
+
+func allRel(ns []Node) bool {
+	return !slices.ContainsFunc(ns, func(n Node) bool { return n.Rel == nil })
+}
+
+func byPosition(ns []Node) []int {
+	idx := make([]int, len(ns))
+	for i := range idx {
+		idx[i] = i
+	}
+	pos := func(n Node, p Property) float64 { f, _ := parseLength(n.Props[p]); return f }
+	slices.SortStableFunc(idx, func(x, y int) int {
+		return cmp.Or(cmp.Compare(pos(ns[x], PropTop), pos(ns[y], PropTop)), cmp.Compare(pos(ns[x], PropLeft), pos(ns[y], PropLeft)))
+	})
+	return idx
 }
 
 func compareNode(res *Result, used map[int]bool, name, state string, width int, a, p Node, known []manifest.KnownDiff) {

@@ -148,6 +148,11 @@ func Run(ctx context.Context, o Options) (int, error) {
 	}
 
 	r := &report{o: o, seen: map[string]bool{}}
+	if w := r.refWarning(ctx); w != "" {
+		if _, err := fmt.Fprintln(o.Out, w); err != nil {
+			return ExitSetup, fmt.Errorf("write report: %w", err)
+		}
+	}
 	if o.Baseline != "" {
 		old, err := ReadBaseline(o.Baseline)
 		if err != nil {
@@ -209,6 +214,9 @@ type report struct {
 	pairs     []*pairStats
 	cur       *pairStats
 	old       *Baseline
+
+	protoHead  string
+	protoDirty bool
 }
 
 type pairStats struct {
@@ -262,11 +270,12 @@ func (r *report) pair(ctx context.Context, p manifest.Pair, appURL string, fx fi
 				return err
 			}
 		}
-		for _, name := range res.Missing {
-			r.cur.keys = append(r.cur.keys, Line{Class: classMissing, Element: name, Context: fmt.Sprintf("%s@%d", st.Name, w)})
-			r.warn(true, &r.cur.missing, "missing %s %s", name, where)
+		for _, m := range res.Missing {
+			r.cur.keys = append(r.cur.keys, Line{Class: classMissing, Element: m.Element, Context: fmt.Sprintf("%s@%d", st.Name, w), Instance: m.Context, Prototype: m.Prototype})
+			r.warn(true, &r.cur.missing, "missing %s %s", m, where)
 		}
 		for _, c := range res.ContextDiffs {
+			r.cur.keys = append(r.cur.keys, Line{Class: classContext, Element: c, Context: fmt.Sprintf("%s@%d", st.Name, w)})
 			r.warn(true, &r.cur.missing, "context differs: %s %s", c, where)
 		}
 		for _, u := range res.Unserved {
