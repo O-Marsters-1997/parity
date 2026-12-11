@@ -68,7 +68,7 @@ func TestRun(t *testing.T) {
 
 func TestRun_pairsRepeatedInstancesByContext(t *testing.T) {
 	const style = `<style>*{margin:0} div{position:absolute;top:0;left:100px;width:200px;height:100px}</style>`
-	const top, inRail = "position:absolute;top:150px;left:0;width:30px;height:20px", "position:absolute;top:10px;left:0;width:80px;height:40px"
+	const top, inRail = "position:absolute;top:10px;left:100px;width:80px;height:40px", "position:absolute;top:10px;left:0;width:80px;height:40px"
 	elements := []manifest.Element{
 		{Name: "rail", Prototype: ".rail", App: `[data-component="Rail"]`},
 		{Name: "btn", Prototype: ".btn", App: `[data-component="Button"]`},
