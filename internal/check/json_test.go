@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -42,4 +43,39 @@ func TestRun_json(t *testing.T) {
 	if code != check.ExitMismatch || len(got.Pairs) != 1 || len(got.Pairs[0].Causes) != 1 {
 		t.Errorf("Run = %d with causes %v, want %d and one cause", code, got.Pairs, check.ExitMismatch)
 	}
+}
+
+func TestRun_contextDiffCounts(t *testing.T) {
+	run := homePairRunner(t)
+	inRail := button("30px", "20px")
+	n := inRail.Nodes["btn"]
+	n.Context = "rail"
+	inRail.Nodes["btn"] = n
+
+	t.Run("json", func(t *testing.T) {
+		var out bytes.Buffer
+		if _, err := run(inRail, check.Options{JSON: true, Out: &out}); err != nil {
+			t.Fatal(err)
+		}
+		var got check.Report
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+			t.Fatalf("decode %q: %v", out.String(), err)
+		}
+		if got.Exit != check.ExitMismatch || len(got.Pairs) != 1 {
+			t.Fatalf("Run JSON exit = %d with %d pairs, want %d with 1", got.Exit, len(got.Pairs), check.ExitMismatch)
+		}
+		if diff := cmp.Diff(check.Counts{ContextDiffs: 1}, got.Pairs[0].Counts); diff != "" {
+			t.Errorf("Run JSON counts mismatch (-want +got):\n%s", diff)
+		}
+	})
+	t.Run("summary", func(t *testing.T) {
+		var out bytes.Buffer
+		if _, err := run(inRail, check.Options{Summary: true, Out: &out}); err != nil {
+			t.Fatal(err)
+		}
+		const want = "home: 0 mismatches, 0 missing, 0 unmapped, 0 unserved, 0 data-mismatch, 1 context-differs\n"
+		if !strings.HasPrefix(out.String(), want) {
+			t.Errorf("Run summary = %q, want prefix %q", out.String(), want)
+		}
+	})
 }
