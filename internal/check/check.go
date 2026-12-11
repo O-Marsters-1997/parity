@@ -56,42 +56,61 @@ type Options struct {
 
 var componentRE = regexp.MustCompile(`data-component="([^"]+)"`)
 
-func prepare(ctx context.Context, o Options) (pairs []manifest.Pair, appURL string, fixtures []fixture.Fixture, err error) {
-	pairs = o.Manifest.Pairs
+type page struct {
+	pair               manifest.Pair
+	fixture            fixture.Fixture
+	appPage, protoPage string
+	appSel, protoSel   map[string]string
+}
+
+func (pg page) targets(st manifest.State, w int) (app, proto browser.Target) {
+	app = browser.Target{URL: withQuery(pg.appPage, st.App.Query), Width: w, Fixture: pg.fixture, Steps: st.App.Steps, Selectors: pg.appSel, App: true}
+	proto = browser.Target{URL: withQuery(pg.protoPage, st.Prototype.Query), Width: w, Steps: st.Prototype.Steps, Selectors: pg.protoSel}
+	return app, proto
+}
+
+func prepare(ctx context.Context, o Options) ([]page, error) {
+	pairs := o.Manifest.Pairs
 	if o.Pair != "" {
 		pairs = slices.DeleteFunc(slices.Clone(pairs), func(p manifest.Pair) bool { return p.ID != o.Pair })
 		if len(pairs) == 0 {
-			return nil, "", nil, fmt.Errorf("no pair %q in manifest", o.Pair)
+			return nil, fmt.Errorf("no pair %q in manifest", o.Pair)
 		}
 	}
-	if appURL, err = resolveAppURL(o.Root, o.Manifest.Parity.AppURL); err != nil {
-		return nil, "", nil, err
+	appURL, err := resolveAppURL(o.Root, o.Manifest.Parity.AppURL)
+	if err != nil {
+		return nil, err
 	}
 	if err := ping(ctx, appURL); err != nil {
-		return nil, "", nil, fmt.Errorf("start the app: just web-dev (%w)", err)
+		return nil, fmt.Errorf("start the app: just web-dev (%w)", err)
 	}
-	fixtures = make([]fixture.Fixture, len(pairs))
+	pages := make([]page, len(pairs))
 	for i, p := range pairs {
-		if p.Fixture == "" {
-			continue
+		pg := page{
+			pair:      p,
+			appPage:   strings.TrimRight(appURL, "/") + p.Route,
+			protoPage: "file://" + filepath.Join(o.Root, o.Manifest.Parity.Prototype, p.Prototype),
 		}
-		if fixtures[i], err = fixture.Run(ctx, o.Root, p.Fixture); err != nil {
-			return nil, "", nil, fmt.Errorf("pair %q: %w", p.ID, err)
+		pg.appSel, pg.protoSel = selectors(p.Elements)
+		if p.Fixture != "" {
+			if pg.fixture, err = fixture.Run(ctx, o.Root, p.Fixture); err != nil {
+				return nil, fmt.Errorf("pair %q: %w", p.ID, err)
+			}
 		}
+		pages[i] = pg
 	}
-	return pairs, appURL, fixtures, nil
+	return pages, nil
 }
 
 func Shots(ctx context.Context, o Options) (int, error) {
-	pairs, appURL, fixtures, err := prepare(ctx, o)
+	pages, err := prepare(ctx, o)
 	if err != nil {
 		return ExitSetup, err
 	}
 	taken := 0
-	for i, p := range pairs {
+	for _, pg := range pages {
+		p := pg.pair
 		dir := filepath.Join(o.Root, "design", "shots", p.ID)
-		appPage := strings.TrimRight(appURL, "/") + p.Route
-		protoPage := "file://" + filepath.Join(o.Root, o.Manifest.Parity.Prototype, p.Prototype)
 		for st, w := range cells(p, o.Manifest.Parity.Widths, o.Width) {
 			if o.State != "" && o.State != st.Name {
 				continue
@@ -100,14 +119,11 @@ func Shots(ctx context.Context, o Options) (int, error) {
 				return ExitSetup, fmt.Errorf("pair %q: %w", p.ID, err)
 			}
 			base := filepath.Join(dir, fmt.Sprintf("%s-%d-", st.Name, w))
-			if err := o.Shooter.Screenshot(ctx, browser.Target{
-				URL: withQuery(appPage, st.App.Query), Width: w, Fixture: fixtures[i], Steps: st.App.Steps, App: true,
-			}, base+"app.png"); err != nil {
+			appT, protoT := pg.targets(st, w)
+			if err := o.Shooter.Screenshot(ctx, appT, base+"app.png"); err != nil {
 				return ExitSetup, fmt.Errorf("pair %q: screenshot app %s@%d: %w", p.ID, st.Name, w, err)
 			}
-			if err := o.Shooter.Screenshot(ctx, browser.Target{
-				URL: withQuery(protoPage, st.Prototype.Query), Width: w, Steps: st.Prototype.Steps,
-			}, base+"prototype.png"); err != nil {
+			if err := o.Shooter.Screenshot(ctx, protoT, base+"prototype.png"); err != nil {
 				return ExitSetup, fmt.Errorf("pair %q: screenshot prototype %s@%d: %w", p.ID, st.Name, w, err)
 			}
 			taken++
@@ -142,7 +158,7 @@ func Run(ctx context.Context, o Options) (int, error) {
 	if o.FailOnRegression && o.Baseline == "" {
 		return ExitSetup, errors.New("--fail-on-regression needs --baseline")
 	}
-	pairs, appURL, fixtures, err := prepare(ctx, o)
+	pages, err := prepare(ctx, o)
 	if err != nil {
 		return ExitSetup, err
 	}
@@ -160,46 +176,32 @@ func Run(ctx context.Context, o Options) (int, error) {
 		}
 		r.old = &old
 	}
-	for i, p := range pairs {
-		if err := r.pair(ctx, p, appURL, fixtures[i]); err != nil {
-			return ExitSetup, fmt.Errorf("pair %q: %w", p.ID, err)
+	for _, pg := range pages {
+		if err := r.pair(ctx, pg); err != nil {
+			return ExitSetup, fmt.Errorf("pair %q: %w", pg.pair.ID, err)
 		}
 	}
 	return r.finish()
 }
 
 func MeasureDefault(ctx context.Context, o Options) (app, proto compare.Snapshot, err error) {
-	i := slices.IndexFunc(o.Manifest.Pairs, func(p manifest.Pair) bool { return p.ID == o.Pair })
-	if i < 0 {
+	if !slices.ContainsFunc(o.Manifest.Pairs, func(p manifest.Pair) bool { return p.ID == o.Pair }) {
 		return app, proto, fmt.Errorf("no pair %q in manifest", o.Pair)
 	}
-	p := o.Manifest.Pairs[i]
-	appURL, err := resolveAppURL(o.Root, o.Manifest.Parity.AppURL)
+	pages, err := prepare(ctx, o)
 	if err != nil {
 		return app, proto, err
 	}
-	if err := ping(ctx, appURL); err != nil {
-		return app, proto, fmt.Errorf("start the app: just web-dev (%w)", err)
-	}
-	var fx fixture.Fixture
-	if p.Fixture != "" {
-		if fx, err = fixture.Run(ctx, o.Root, p.Fixture); err != nil {
-			return app, proto, fmt.Errorf("pair %q: %w", p.ID, err)
+	pg := pages[0]
+	for st, w := range cells(pg.pair, o.Manifest.Parity.Widths, 0) {
+		appT, protoT := pg.targets(st, w)
+		if app, err = o.Measurer.Measure(ctx, appT); err != nil {
+			return app, proto, fmt.Errorf("measure app: %w", err)
 		}
-	}
-	appSel, protoSel := selectors(p.Elements)
-	w := o.Manifest.Parity.Widths[0]
-	app, err = o.Measurer.Measure(ctx, browser.Target{
-		URL: strings.TrimRight(appURL, "/") + p.Route, Width: w, Fixture: fx, Selectors: appSel, App: true,
-	})
-	if err != nil {
-		return app, proto, fmt.Errorf("measure app: %w", err)
-	}
-	proto, err = o.Measurer.Measure(ctx, browser.Target{
-		URL: "file://" + filepath.Join(o.Root, o.Manifest.Parity.Prototype, p.Prototype), Width: w, Selectors: protoSel,
-	})
-	if err != nil {
-		return app, proto, fmt.Errorf("measure prototype: %w", err)
+		if proto, err = o.Measurer.Measure(ctx, protoT); err != nil {
+			return app, proto, fmt.Errorf("measure prototype: %w", err)
+		}
+		break
 	}
 	return app, proto, nil
 }
@@ -230,29 +232,24 @@ type pairStats struct {
 	delta                                                              *Delta
 }
 
-func (r *report) pair(ctx context.Context, p manifest.Pair, appURL string, fx fixture.Fixture) error {
+func (r *report) pair(ctx context.Context, pg page) error {
+	p := pg.pair
 	r.cur = &pairStats{id: p.ID, elements: map[string]int{}, props: map[string]int{}}
 	for _, e := range p.Elements {
 		r.cur.order = append(r.cur.order, e.Name)
 	}
 	r.pairs = append(r.pairs, r.cur)
 	settings := r.o.Manifest.Parity
-	appSel, protoSel := selectors(p.Elements)
-	protoPage := "file://" + filepath.Join(r.o.Root, settings.Prototype, p.Prototype)
-	appPage := strings.TrimRight(appURL, "/") + p.Route
 
 	runs := 0
 	staleCount := map[manifest.KnownDiff]int{}
 	for st, w := range cells(p, settings.Widths, r.o.Width) {
-		app, err := r.o.Measurer.Measure(ctx, browser.Target{
-			URL: withQuery(appPage, st.App.Query), Width: w, Fixture: fx, Steps: st.App.Steps, Selectors: appSel, App: true,
-		})
+		appT, protoT := pg.targets(st, w)
+		app, err := r.o.Measurer.Measure(ctx, appT)
 		if err != nil {
 			return fmt.Errorf("measure app %s@%d: %w", st.Name, w, err)
 		}
-		proto, err := r.o.Measurer.Measure(ctx, browser.Target{
-			URL: withQuery(protoPage, st.Prototype.Query), Width: w, Steps: st.Prototype.Steps, Selectors: protoSel,
-		})
+		proto, err := r.o.Measurer.Measure(ctx, protoT)
 		if err != nil {
 			return fmt.Errorf("measure prototype %s@%d: %w", st.Name, w, err)
 		}
