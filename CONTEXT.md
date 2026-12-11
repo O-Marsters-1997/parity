@@ -4,3 +4,17 @@ Glossary of the terms this project uses. Add an entry when a word acquires a spe
 
 | Term | Meaning |
 | ---- | ------- |
+| prototype | The HTML design source under `design/prototype`, the side the app is measured against. Avoid "mockup". |
+| pair | One `[[pair]]` in `design/manifest.toml`: a prototype page matched to an app route. |
+| element | A named mapping (`[[parity.element]]` or `[[pair.element]]`) from a prototype selector to an app selector. |
+| state | An interactive condition (clicks, hovers, localStorage) driven on both sides before measuring. |
+| fixture | A pair's command whose JSON stdout `parity` serves to the app's `/api/*` requests, so both sides show the same data. |
+| mismatch | A mapped element whose measured property (layout, spacing, type, colour) differs between the two sides. |
+| missing | A mapped element that one side does not render. |
+| unmapped | A class on one side with no element mapping. It fails the check only when listed in `required`. |
+| unserved | An `/api/*` URL the app requested that the fixture did not answer. |
+| data-mismatch | The two sides render different text, so they show different data and the other lines can't be trusted. |
+| cause | A group of mismatch lines traced to one root difference, so one fix clears them all. |
+| baseline | A JSON file of a run's lines and causes, written by `--write-baseline`. |
+| verdict | A pair's result against a baseline: `pass`, `progress`, `stalled` or `regressed` (a line was added). It sets the exit code only under `--fail-on-regression`. |
+| direction | Which side of a pair changed since the last recorded sync: `in-sync`, `app-behind`, `prototype-behind` or `both`. |

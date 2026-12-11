@@ -6,8 +6,22 @@
 headless Chromium, measures the elements a manifest maps between them, and prints every layout,
 spacing, type and colour mismatch. It is for teams whose design source is an HTML prototype rather
 than Figma. It drives interactive states (clicks, hovers, localStorage) on both sides, runs a
-fixture command so the app shows known data, and records a baseline so a check fails only when
-things get worse.
+fixture command so the app shows known data, and records a baseline so each run reports whether
+things got better or worse.
+
+## What it is for
+
+`parity` measures and reports. It is deterministic: no AI, no API keys, nothing beyond your CI
+minutes, and it never edits app code. That makes it two things:
+
+- A CI gate that catches the app drifting from the prototype.
+- The worklist when the prototype changes: `direction` says which side is behind, and `check`
+  lists what differs.
+
+Turning that worklist into code changes or tickets is the `/design-sync` skill's job, because the
+right edit depends on how each app is built. [ADR 0001](docs/adr/0001-deterministic-cli-judgment-in-skill.md)
+records that split. [docs/how-parity-works.html](docs/how-parity-works.html) is a one-diagram
+overview.
 
 ## Installation
 
@@ -18,15 +32,11 @@ go install github.com/O-Marsters-1997/parity/cmd/parity@latest
 `parity` needs a Playwright Chromium. Install it once:
 
 ```sh
-go run github.com/playwright-community/playwright-go/cmd/playwright@v0.5700.1 install chromium
+go run github.com/mxschmitt/playwright-go/cmd/playwright@v0.6401.0 install chromium
 ```
 
-From a clone, `just install-browser` does the same.
-
-> [!WARNING]
-> This install currently fails on a machine without a cached driver: the CDN that served
-> Playwright 1.57.0's driver is gone. [#2](https://github.com/O-Marsters-1997/parity/issues/2)
-> tracks the fix.
+From a clone, `just install-browser` does the same. On a fresh Linux CI runner, add `--with-deps`
+before `chromium` to install Chromium's system libraries too.
 
 ## Usage
 
@@ -50,6 +60,21 @@ parity check --pair session --summary --baseline design/parity/session.json
 ```text
 session: regressed: lines 262 -> 329 (+67), causes 15 -> 26, converted 0, added 82, resolved 15
 ```
+
+`check` exits 1 on any mismatch, missing element, unserved URL, data-mismatch or unmapped `required`
+class, 2 on a setup error, and 0 otherwise. The baseline verdict is printed and does not change the exit code.
+
+To gate CI on an app that still has known mismatches, add `--fail-on-regression`. Then `check`
+exits 1 only when a pair regressed, a pair shows a data-mismatch, or a pair with no entry in the
+baseline has any failing line:
+
+```sh
+parity check --baseline design/parity/session.json --fail-on-regression
+```
+
+For tools, add `--json`. `check` then prints one JSON object in place of the text report. It holds
+the exit code and, for each pair, its counts, causes and lines, plus its verdict when a baseline
+was given. The exit code is the same either way.
 
 The other commands:
 
