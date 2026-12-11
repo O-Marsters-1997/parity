@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/O-Marsters-1997/parity/internal/baseline"
 	"github.com/O-Marsters-1997/parity/internal/browser"
 	"github.com/O-Marsters-1997/parity/internal/compare"
 	"github.com/O-Marsters-1997/parity/internal/fixture"
@@ -170,7 +171,7 @@ func Run(ctx context.Context, o Options) (int, error) {
 		}
 	}
 	if o.Baseline != "" {
-		old, err := ReadBaseline(o.Baseline)
+		old, err := baseline.Read(o.Baseline)
 		if err != nil {
 			return ExitSetup, err
 		}
@@ -215,7 +216,7 @@ type report struct {
 	warnings  []string
 	pairs     []*pairStats
 	cur       *pairStats
-	old       *Baseline
+	old       *baseline.Baseline
 
 	protoHead  string
 	protoDirty bool
@@ -227,9 +228,9 @@ type pairStats struct {
 	elements, props                                                    map[string]int
 	order                                                              []string
 	found                                                              []compare.Mismatch
-	keys                                                               []Line
+	keys                                                               []baseline.Line
 	failed                                                             bool
-	delta                                                              *Delta
+	delta                                                              *baseline.Delta
 }
 
 func (r *report) pair(ctx context.Context, pg page) error {
@@ -267,28 +268,23 @@ func (r *report) pair(ctx context.Context, pg page) error {
 				return err
 			}
 		}
+		r.cur.keys = append(r.cur.keys, baseline.Lines(baseline.Cell{State: st.Name, Width: w}, res)...)
 		for _, m := range res.Missing {
-			r.cur.keys = append(r.cur.keys, Line{Class: classMissing, Element: m.Element, Context: fmt.Sprintf("%s@%d", st.Name, w), Instance: m.Context, Prototype: m.Prototype})
 			r.warn(true, &r.cur.missing, "missing %s %s", m, where)
 		}
 		for _, c := range res.ContextDiffs {
-			r.cur.keys = append(r.cur.keys, Line{Class: classContext, Element: c, Context: fmt.Sprintf("%s@%d", st.Name, w)})
 			r.warn(true, &r.cur.contextDiffs, "context differs: %s %s", c, where)
 		}
 		for _, u := range res.Unserved {
-			r.cur.keys = append(r.cur.keys, Line{Class: classUnserved, Element: u, Context: fmt.Sprintf("%s@%d", st.Name, w)})
 			r.warn(true, &r.cur.unserved, "unserved %s %s", u, where)
 		}
 		for _, name := range res.TagGaps {
-			r.cur.keys = append(r.cur.keys, Line{Class: classUnmapped, Element: "tag gap " + name})
 			r.warn(false, &r.cur.unmapped, "tag gap %s: app and prototype tags differ, so box and display were not compared", name)
 		}
 		for _, u := range res.UnmappedApp {
-			r.cur.keys = append(r.cur.keys, Line{Class: classUnmapped, Element: "app " + u})
 			r.warn(false, &r.cur.unmapped, "unmapped app %s", u)
 		}
 		for _, u := range res.UnmappedPrototype {
-			r.cur.keys = append(r.cur.keys, Line{Class: classUnmapped, Element: "prototype " + u})
 			if slices.Contains(settings.Required, u) || slices.Contains(p.Required, u) {
 				r.warn(true, &r.cur.unmapped, "unmapped required prototype %s %s", u, where)
 				continue
