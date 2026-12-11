@@ -8,6 +8,7 @@ Glossary of the terms this project uses. Add an entry when a word acquires a spe
 | pair | One `[[pair]]` in `design/manifest.toml`: a prototype page matched to an app route. |
 | element | A named mapping (`[[parity.element]]` or `[[pair.element]]`) from a prototype selector to an app selector. |
 | state | An interactive condition (clicks, hovers, localStorage) driven on both sides before measuring. |
+| cell | One state at one width within a pair (`default@1280`). `parity` loads each side once per cell and compares every element in that load. |
 | fixture | A pair's command whose JSON stdout `parity` serves to the app's `/api/*` requests, so both sides show the same data. |
 | mismatch | A mapped element whose measured property (layout, spacing, type, colour) differs between the two sides. |
 | missing | A mapped element that one side does not render. |
