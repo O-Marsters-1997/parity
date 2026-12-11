@@ -174,9 +174,9 @@ func TestCompare_pairsByPosition(t *testing.T) {
 	tests := []struct {
 		name        string
 		app, proto  compare.Snapshot
-		wantMissing []string
+		wantMissing []compare.Miss
 	}{
-		{"extra app instance leaves the first unpaired", snapOf(true, 0, 40, 80), snapOf(true, 40, 80), []string{`x in "" (app 1, prototype 0)`}},
+		{"extra app instance leaves the first unpaired", snapOf(true, 0, 40, 80), snapOf(true, 40, 80), []compare.Miss{{Element: "x", App: 1}}},
 		{"reordered with offsets", snapOf(true, 80, 0, 40), snapOf(true, 0, 40, 80), nil},
 		{"reordered without offsets", snapOf(false, 80, 0, 40), snapOf(false, 0, 40, 80), nil},
 	}
