@@ -210,6 +210,7 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 			missingUnits[s] += l.MissingUnits
 		case ClassMismatch:
 			mismatchBefore[s]++
+		case ClassContext, ClassUnmapped, ClassUnserved:
 		}
 	}
 	for _, l := range after.Lines {
