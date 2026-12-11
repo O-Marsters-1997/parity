@@ -182,20 +182,9 @@ func Judge(old, now Baseline, status map[string]PairStatus) Judgement {
 	return j
 }
 
-// withUnits gives every missing line at least one unit; fresh lines leave
-// MissingUnits zero when the app side alone has extras.
-func withUnits(ls []Line) []Line {
-	out := slices.Clone(ls)
-	for i := range out {
-		if out[i].Class == ClassMissing {
-			out[i].MissingUnits = max(1, out[i].MissingUnits)
-		}
-	}
-	return out
-}
+func (l Line) units() int { return max(1, l.MissingUnits) }
 
 func compareLines(before, after PairBaseline, clean bool) Delta {
-	before.Lines, after.Lines = withUnits(before.Lines), withUnits(after.Lines)
 	d := Delta{
 		Before: len(before.Lines), After: len(after.Lines),
 		CausesBefore: before.Causes, CausesNow: after.Causes,
@@ -207,7 +196,7 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 		s := site{l.Element, l.Context}
 		switch l.Class {
 		case ClassMissing:
-			missingUnits[s] += l.MissingUnits
+			missingUnits[s] += l.units()
 		case ClassMismatch:
 			mismatchBefore[s]++
 		case ClassContext, ClassUnmapped, ClassUnserved:
@@ -247,7 +236,7 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 	}
 	for l, n := range was {
 		if l.Class == ClassMissing {
-			resolved[site{l.Element, l.Context}] += l.MissingUnits * max(0, n-now[l])
+			resolved[site{l.Element, l.Context}] += l.units() * max(0, n-now[l])
 		} else {
 			d.Resolved += max(0, n-now[l])
 		}
