@@ -83,7 +83,7 @@ func prepare(ctx context.Context, o Options) (pages []page, stop func() error, e
 	if o.AppURL != "" {
 		appURL = o.AppURL
 	}
-	appURL, err := resolveAppURL(o.Root, appURL)
+	appURL, err = resolveAppURL(o.Root, appURL)
 	if err != nil {
 		return nil, nil, err
 	}
