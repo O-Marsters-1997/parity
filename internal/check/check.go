@@ -46,8 +46,8 @@ type Options struct {
 	Measurer         Measurer
 	Shooter          Shooter
 	State            string
-	AppURL           string // overrides the manifest's app_url when set
-	Summary          bool   // print per-pair counts instead of every line
+	AppURL           string
+	Summary          bool // print per-pair counts instead of every line
 	Version          string
 	Baseline         string
 	WriteBaseline    string
