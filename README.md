@@ -70,6 +70,9 @@ session: regressed: lines 262 -> 329 (+67), causes 15 -> 26, converted 0, added 
 `check` exits 1 on any mismatch, missing element, context difference, unserved URL, data-mismatch or
 unmapped `required` class, 2 on a setup error, and 0 otherwise. The baseline verdict is printed and does not change the exit code.
 
+Before measuring or taking a screenshot, on both the app and the prototype, `check` and `shots` wait until the page's DOM has had no mutation for 500 ms. A page that is
+still mutating after about 10 s is a setup error (exit 2): `<url> never settled: the DOM kept changing for 10s`.
+
 `--write-baseline` stamps the browser environment into the file as `env` (`native:<os>/<chromium version>` or
 `docker:<driver version>/amd64`). `--baseline` against a file whose `env` differs exits 2, prints
 `baseline: measured in <old>, this is <now>; rebaseline`, and gives every failing pair the reason
