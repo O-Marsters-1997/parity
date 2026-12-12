@@ -38,6 +38,7 @@ type Line struct {
 	Element  string `json:"element"`
 	Property string `json:"property,omitempty"`
 	Context  string `json:"context,omitempty"`
+	Value    string `json:"value,omitempty"`
 
 	Instance     string `json:"instance,omitempty"`
 	MissingUnits int    `json:"prototype,omitempty"`
@@ -61,13 +62,19 @@ type Cell struct {
 	Width int
 }
 
+var boxProps = []compare.Property{compare.PropTop, compare.PropLeft, compare.PropWidth, compare.PropHeight}
+
 func (c Cell) String() string { return fmt.Sprintf("%s@%d", c.State, c.Width) }
 
 // Lines is the baseline lines one cell's comparison produced.
 func Lines(cell Cell, res compare.Result) []Line {
 	var out []Line
 	for _, m := range res.Mismatches {
-		out = append(out, Line{Class: ClassMismatch, Element: m.Element, Property: string(m.Property), Context: Cell{m.State, m.Width}.String()})
+		l := Line{Class: ClassMismatch, Element: m.Element, Property: string(m.Property), Context: Cell{m.State, m.Width}.String()}
+		if !slices.Contains(boxProps, m.Property) {
+			l.Value = m.App
+		}
+		out = append(out, l)
 	}
 	for _, m := range res.Missing {
 		out = append(out, Line{Class: ClassMissing, Element: m.Element, Context: cell.String(), Instance: m.Context, MissingUnits: m.Prototype})
@@ -99,7 +106,7 @@ func NewPair(lines []Line, causes int) PairBaseline {
 }
 
 func compareLine(a, b Line) int {
-	return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context), cmp.Compare(a.Instance, b.Instance), cmp.Compare(a.MissingUnits, b.MissingUnits))
+	return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context), cmp.Compare(a.Value, b.Value), cmp.Compare(a.Instance, b.Instance), cmp.Compare(a.MissingUnits, b.MissingUnits))
 }
 
 func Read(path string) (Baseline, error) {
@@ -229,7 +236,13 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 		}
 		return m
 	}
-	was, now := count(before.Lines), count(after.Lines)
+	was, now := count(before.Lines), map[Line]int{}
+	for l, n := range count(after.Lines) {
+		if bare := (Line{Class: l.Class, Element: l.Element, Property: l.Property, Context: l.Context}); l.Value != "" && was[l] == 0 && was[bare] > 0 {
+			l = bare
+		}
+		now[l] += n
+	}
 	added, resolved := map[site][]Line{}, map[site][]Line{}
 	regression := false
 	for l, n := range now {
