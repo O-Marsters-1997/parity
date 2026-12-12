@@ -113,7 +113,7 @@ The other commands:
 
 For each state and width, `shots` also writes `<state>-<width>-overlay.png` beside the two
 screenshots: app on the left, prototype on the right, with every mismatched or missing element's box
-outlined in red. The CI action uploads the folder as `parity-shots` when a check fails.
+outlined in red. Every instance of a flagged element is outlined. A failed overlay is reported at the end with exit 2, after all screenshots are written. The CI action uploads the folder as `parity-shots` when a check fails.
 
 ## Use in CI
 

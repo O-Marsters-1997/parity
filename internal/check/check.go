@@ -117,6 +117,7 @@ func Shots(ctx context.Context, o Options) (code int, err error) {
 	}
 	defer func() { err = errors.Join(err, stop()) }()
 	taken := 0
+	var overlayErrs error
 	for _, pg := range pages {
 		p := pg.pair
 		dir := filepath.Join(o.Root, "design", "shots", p.ID)
@@ -135,26 +136,33 @@ func Shots(ctx context.Context, o Options) (code int, err error) {
 			if err := o.Shooter.Screenshot(ctx, protoT, base+"prototype.png"); err != nil {
 				return ExitSetup, fmt.Errorf("pair %q: screenshot prototype %s@%d: %w", p.ID, st.Name, w, err)
 			}
-			app, err := o.Measurer.Measure(ctx, appT)
-			if err != nil {
-				return ExitSetup, fmt.Errorf("pair %q: measure app %s@%d: %w", p.ID, st.Name, w, err)
-			}
-			proto, err := o.Measurer.Measure(ctx, protoT)
-			if err != nil {
-				return ExitSetup, fmt.Errorf("pair %q: measure prototype %s@%d: %w", p.ID, st.Name, w, err)
-			}
-			r := &report{o: o}
-			names := flaggedNames(r.compare(p, st.Name, w, app, proto))
-			if err := writeOverlay(base+"app.png", base+"prototype.png", base+"overlay.png", flaggedBoxes(app, names), flaggedBoxes(proto, names)); err != nil {
-				return ExitSetup, fmt.Errorf("pair %q: overlay %s@%d: %w", p.ID, st.Name, w, err)
-			}
 			taken++
+			if err := overlay(ctx, o, p, st, w, base, appT, protoT); err != nil {
+				overlayErrs = errors.Join(overlayErrs, fmt.Errorf("pair %q: overlay %s@%d: %w", p.ID, st.Name, w, err))
+			}
 		}
 	}
 	if taken == 0 {
 		return ExitSetup, fmt.Errorf("no shots matched --state %q --width %d", o.State, o.Width)
 	}
+	if overlayErrs != nil {
+		return ExitSetup, overlayErrs
+	}
 	return ExitPass, nil
+}
+
+func overlay(ctx context.Context, o Options, p manifest.Pair, st manifest.State, w int, base string, appT, protoT browser.Target) error {
+	app, err := o.Measurer.Measure(ctx, appT)
+	if err != nil {
+		return fmt.Errorf("measure app: %w", err)
+	}
+	proto, err := o.Measurer.Measure(ctx, protoT)
+	if err != nil {
+		return fmt.Errorf("measure prototype: %w", err)
+	}
+	r := &report{o: o}
+	names := flaggedNames(r.compare(p, st.Name, w, app, proto))
+	return writeOverlay(base+"app.png", base+"prototype.png", base+"overlay.png", flaggedBoxes(app, names), flaggedBoxes(proto, names))
 }
 
 func cells(p manifest.Pair, widths []int, only int) iter.Seq2[manifest.State, int] {
