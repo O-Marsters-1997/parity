@@ -4,3 +4,6 @@ files = [
   ".claude/settings.local.json",
   ".agents/",
 ]
+
+[guard]
+protect_main = true
