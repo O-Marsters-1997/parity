@@ -27,10 +27,14 @@ import (
 type fakeMeasurer struct {
 	snaps map[bool]compare.Snapshot
 	calls []browser.Target
+	err   error
 }
 
 func (f *fakeMeasurer) Measure(_ context.Context, t browser.Target) (compare.Snapshot, error) {
 	f.calls = append(f.calls, t)
+	if f.err != nil {
+		return compare.Snapshot{}, f.err
+	}
 	return f.snaps[t.App], nil
 }
 
@@ -169,6 +173,20 @@ func shotsRelativeRoot(t *testing.T) {
 	}
 	if got := s.targets[1].URL; !strings.HasPrefix(got, "http://127.0.0.1:") || !strings.HasSuffix(got, "/rail.html") {
 		t.Errorf("prototype URL = %q, want loopback http .../rail.html", got)
+	}
+}
+
+func TestShots_overlayFailureKeepsShooting(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Cleanup(srv.Close)
+	root := writeRepo(t, "[parity]\napp_url='"+srv.URL+"'\nwidths=[1440,390]\n[[pair]]\nid='rail'\nroute='/r'\nprototype='rail.html'\n")
+	s := &fakeShooter{}
+	code, _ := runCmd(t, &fakeMeasurer{err: errors.New("boom")}, s, "shots", "--root", root)
+	if code != check.ExitSetup {
+		t.Errorf("exit = %d, want %d", code, check.ExitSetup)
+	}
+	if len(s.paths) != 4 {
+		t.Errorf("screenshots taken = %d, want 4: every width still shot", len(s.paths))
 	}
 }
 
