@@ -3,6 +3,7 @@ package check_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -75,6 +76,36 @@ func TestRun_repeat(t *testing.T) {
 		}
 		if got := b.Pairs["home"].Lines; len(got) != 0 {
 			t.Errorf("baseline lines = %v, want none", got)
+		}
+	})
+
+	t.Run("a flake that regresses without repeat reads stalled with repeat", func(t *testing.T) {
+		home := filepath.Join(t.TempDir(), "home.json")
+		if _, err := homePairRunner(t)(button("40px", "20px"), check.Options{WriteBaseline: home}); err != nil {
+			t.Fatal(err)
+		}
+		verdict := func(repeat int) (baseline.Verdict, check.PairReport) {
+			var out bytes.Buffer
+			m := &flakyMeasurer{apps: []compare.Snapshot{button("40px", "25px"), button("40px", "20px")}, proto: protoButton}
+			_, err := homePairRunner(t)(protoButton, check.Options{Repeat: repeat, Baseline: home, JSON: true, Out: &out, Measurer: m})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var rep check.Report
+			if err := json.Unmarshal(out.Bytes(), &rep); err != nil {
+				t.Fatalf("decode %q: %v", out.String(), err)
+			}
+			return rep.Pairs[0].Baseline.Verdict, rep.Pairs[0]
+		}
+		if got, _ := verdict(1); got != baseline.VerdictRegressed {
+			t.Errorf("verdict with one repeat = %s, want regressed", got)
+		}
+		got, pair := verdict(2)
+		if got != baseline.VerdictStalled {
+			t.Errorf("verdict with --repeat 2 = %s, want stalled", got)
+		}
+		if len(pair.Unstable) != 1 || pair.Unstable[0].Property != "height" || pair.Unstable[0].AppValue != "25px" || pair.Counts.Unstable != 1 {
+			t.Errorf("unstable = %+v, counts %+v, want one height line with app value 25px", pair.Unstable, pair.Counts)
 		}
 	})
 

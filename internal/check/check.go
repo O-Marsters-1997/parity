@@ -245,6 +245,7 @@ type pairStats struct {
 	found                                                                        []compare.Mismatch
 	keys                                                                         []baseline.Line
 	values                                                                       map[baseline.Line][2]string
+	unstableLines                                                                []LineReport
 	failed                                                                       bool
 }
 
@@ -275,6 +276,8 @@ func (r *report) pair(ctx context.Context, pg page) error {
 		}
 		res, unstable := settle(results)
 		for _, m := range unstable {
+			k := baseline.Line{Class: baseline.ClassMismatch, Element: m.Element, Property: string(m.Property), Context: baseline.Cell{State: m.State, Width: m.Width}.String()}
+			r.cur.unstableLines = append(r.cur.unstableLines, LineReport{Line: k, AppValue: m.App, PrototypeValue: m.Prototype})
 			r.warn(false, &r.cur.unstable, "unstable %s [%s@%d] %s app %s, prototype %s", m.Element, m.State, m.Width, m.Property, m.App, m.Prototype)
 		}
 		runs++

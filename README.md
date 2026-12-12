@@ -95,7 +95,7 @@ parity check --baseline design/parity/session.json --fail-on-regression
 A page can settle differently from one measurement to the next. `--repeat N` measures each state N times
 and takes the first measurement's result, except that a mismatch line that is not identical in every
 repeat is dropped from the verdict and printed as `<pair>: unstable <element> [<state>@<width>] <property> app <v>, prototype <v>`.
-Unstable lines never fail the run and never enter a baseline. They count under `unstable` in `--json`. The
+Unstable lines never fail the run and never enter a baseline. In `--json` they count under `unstable` and are listed, with both values, under the pair's `unstable`. Every `lines` entry carries `app_value` and `prototype_value` too, so a shifted box line can be diagnosed from the artifact. The
 GitHub action runs `--repeat 2`.
 
 For tools, add `--json`. `check` then prints one JSON object in place of the text report. It holds
