@@ -121,6 +121,17 @@ func TestJudge_run(t *testing.T) {
 			t.Errorf("Judge = %+v, want both drifts and no regression", j)
 		}
 	})
+	t.Run("env drifts only when both are stamped and differ", func(t *testing.T) {
+		for _, tt := range []struct {
+			old, now string
+			want     bool
+		}{{"docker:1", "native:2", true}, {"docker:1", "docker:1", false}, {"", "native:2", false}, {"docker:1", "", false}} {
+			j := baseline.Judge(baseline.Baseline{Env: tt.old}, baseline.Baseline{Env: tt.now}, nil)
+			if got := j.EnvDrift != nil; got != tt.want {
+				t.Errorf("EnvDrift for %q -> %q = %v, want %v", tt.old, tt.now, got, tt.want)
+			}
+		}
+	})
 	t.Run("a pair with no baseline regresses only if it failed", func(t *testing.T) {
 		clean := baseline.Judge(old, now, map[string]baseline.PairStatus{"new": {Clean: true}})
 		failed := baseline.Judge(old, now, map[string]baseline.PairStatus{"new": {}})

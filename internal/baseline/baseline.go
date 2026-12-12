@@ -51,6 +51,7 @@ type PairBaseline struct {
 type Baseline struct {
 	Version         string                  `json:"version"`
 	PrototypeCommit string                  `json:"prototype_commit,omitempty"`
+	Env             string                  `json:"env,omitempty"`
 	Pairs           map[string]PairBaseline `json:"pairs"`
 }
 
@@ -161,6 +162,7 @@ type Judgement struct {
 	Regressed      bool
 	VersionDrift   *Drift
 	PrototypeDrift *Drift
+	EnvDrift       *Drift
 }
 
 // Judge compares each pair in status with old. A pair absent from old
@@ -172,6 +174,9 @@ func Judge(old, now Baseline, status map[string]PairStatus) Judgement {
 	}
 	if old.PrototypeCommit != "" && now.PrototypeCommit != "" && old.PrototypeCommit != now.PrototypeCommit {
 		j.PrototypeDrift = &Drift{old.PrototypeCommit, now.PrototypeCommit}
+	}
+	if old.Env != "" && now.Env != "" && old.Env != now.Env {
+		j.EnvDrift = &Drift{old.Env, now.Env}
 	}
 	for id, s := range status {
 		before, ok := old.Pairs[id]

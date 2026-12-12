@@ -11,8 +11,10 @@ const (
 	ReasonUnserved           Reason = "unserved"
 )
 
-func Classify(dataMismatches, unserved int, noBaseline bool, d *Delta, prototypeDrift bool) Reason {
+func Classify(dataMismatches, unserved int, noBaseline bool, d *Delta, prototypeDrift, envDrift bool) Reason {
 	switch {
+	case envDrift:
+		return ReasonEnvironmentDiffers
 	case dataMismatches > 0:
 		return ReasonDataMismatch
 	case unserved > 0:

@@ -49,6 +49,7 @@ type Options struct {
 	AppURL           string
 	Summary          bool // print per-pair counts instead of every line
 	Version          string
+	Env              string // from Chromium.Env; stamped into a written baseline, compared on --baseline
 	Baseline         string
 	WriteBaseline    string
 	FailOnRegression bool
@@ -230,6 +231,7 @@ type report struct {
 	cur        *pairStats
 	old        *baseline.Baseline
 	protoDrift bool
+	envDrift   bool
 
 	protoHead  string
 	protoDirty bool
@@ -501,6 +503,9 @@ func (r *report) finish() (int, error) {
 	code := ExitPass
 	if failed {
 		code = ExitMismatch
+	}
+	if r.envDrift {
+		code = ExitSetup
 	}
 	if r.o.JSON {
 		if err := r.writeJSON(code); err != nil {

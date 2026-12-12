@@ -70,6 +70,11 @@ session: regressed: lines 262 -> 329 (+67), causes 15 -> 26, converted 0, added 
 `check` exits 1 on any mismatch, missing element, context difference, unserved URL, data-mismatch or
 unmapped `required` class, 2 on a setup error, and 0 otherwise. The baseline verdict is printed and does not change the exit code.
 
+`--write-baseline` stamps the browser environment into the file as `env` (`native:<os>/<chromium version>` or
+`docker:<driver version>`). `--baseline` against a file whose `env` differs exits 2, prints
+`baseline: measured in <old>, this is <now>; rebaseline`, and gives every failing pair the reason
+`environment_differs`. A baseline with no `env` is judged as before.
+
 To gate CI on an app that still has known mismatches, add `--fail-on-regression`. Then `check`
 exits 1 only when a pair regressed, a pair shows a data-mismatch, or a pair with no entry in the
 baseline has any failing line:
@@ -82,7 +87,7 @@ For tools, add `--json`. `check` then prints one JSON object in place of the tex
 the exit code and, for each pair, its counts, causes and lines, plus its verdict when a baseline
 was given. A failing pair also carries one `reason`: `data_mismatch`, `unserved`, `no_baseline`,
 `prototype_moved` (regressed while the prototype commit changed), `regressed`, or
-`environment_differs` (defined, not yet reported). Passing pairs carry none. A `context differs` line counts under `context_differs`, never under `missing`. The exit code is the same either way.
+`environment_differs` (the baseline's `env` differs from this run's). Passing pairs carry none. A `context differs` line counts under `context_differs`, never under `missing`. The exit code is the same either way.
 
 `check`, `shots` and `map` take `--browser native` (the default) or `--browser docker`. Docker mode
 starts `mcr.microsoft.com/playwright:v<driver>-noble`, measures in it and removes it on exit, so a
