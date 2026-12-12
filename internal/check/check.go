@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -54,8 +53,6 @@ type Options struct {
 	JSON             bool
 	Out              io.Writer
 }
-
-var componentRE = regexp.MustCompile(`data-component="([^"]+)"`)
 
 type page struct {
 	pair               manifest.Pair
@@ -361,16 +358,7 @@ func (r *report) mismatch(p manifest.Pair, m compare.Mismatch) error {
 			el = e
 		}
 	}
-	class := cmp.Or(el.Class, strings.TrimPrefix(el.Prototype, "."))
-	protoLocs, err := locate.Prototype(filepath.Join(r.o.Root, r.o.Manifest.Parity.Prototype), class)
-	if err != nil {
-		return err
-	}
-	component := el.App
-	if sub := componentRE.FindStringSubmatch(el.App); sub != nil {
-		component = sub[1]
-	}
-	appLocs, err := locate.App(r.o.Root, component)
+	appLocs, protoLocs, err := locate.Element(r.o.Root, filepath.Join(r.o.Root, r.o.Manifest.Parity.Prototype), el)
 	if err != nil {
 		return err
 	}
