@@ -265,6 +265,7 @@ type pairStats struct {
 	order                                                                        []string
 	found                                                                        []compare.Mismatch
 	keys                                                                         []baseline.Line
+	measured                                                                     []baseline.Site
 	values                                                                       map[baseline.Line][2]string
 	unstableLines                                                                []LineReport
 	failed                                                                       bool
@@ -302,6 +303,9 @@ func (r *report) pair(ctx context.Context, pg page) error {
 			r.warn(false, &r.cur.unstable, "unstable %s [%s@%d] %s app %s, prototype %s", m.Element, m.State, m.Width, m.Property, m.App, m.Prototype)
 		}
 		runs++
+		for _, e := range p.Elements {
+			r.cur.measured = append(r.cur.measured, baseline.Site{Element: e.Name, Context: baseline.Cell{State: st.Name, Width: w}.String()})
+		}
 		where := fmt.Sprintf("[%s@%d]", st.Name, w)
 		if res.TextShare < compare.TextShareFloor {
 			r.failed, r.cur.failed = true, true

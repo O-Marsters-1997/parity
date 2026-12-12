@@ -15,7 +15,9 @@ func (r *report) snapshot() baseline.Baseline {
 }
 
 func (s *pairStats) baseline() baseline.PairBaseline {
-	return baseline.NewPair(s.keys, len(s.causes()))
+	pb := baseline.NewPair(s.keys, len(s.causes()))
+	pb.Measured = s.measured
+	return pb
 }
 
 func (r *report) judge() *baseline.Judgement {
