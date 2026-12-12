@@ -14,6 +14,7 @@ stderr 'unknown --browser'
 exec parity check --help
 stdout '--browser'
 stdout '--app-url'
+stdout '--repeat'
 
 exec parity shots --help
 stdout '--app-url'

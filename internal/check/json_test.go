@@ -36,7 +36,7 @@ func TestRun_json(t *testing.T) {
 		ID:       "home",
 		Failed:   true,
 		Counts:   check.Counts{Mismatches: 1},
-		Lines:    []baseline.Line{{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800"}},
+		Lines:    []check.LineReport{{Line: baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800"}, AppValue: "40px", PrototypeValue: "30px"}},
 		Baseline: &baseline.Delta{Before: 1, After: 1, CausesBefore: 1, CausesNow: 1, Verdict: baseline.VerdictStalled},
 		Reason:   baseline.ReasonRegressed,
 	}}}

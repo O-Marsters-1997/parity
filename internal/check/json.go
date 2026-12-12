@@ -18,9 +18,10 @@ type PairReport struct {
 	Failed   bool            `json:"failed"`
 	Counts   Counts          `json:"counts"`
 	Causes   []string        `json:"causes"`
-	Lines    []baseline.Line `json:"lines"`
+	Lines    []LineReport    `json:"lines"`
 	Baseline *baseline.Delta `json:"baseline,omitempty"`
 	Added    []LineReport    `json:"added,omitempty"`
+	Unstable []LineReport    `json:"unstable,omitempty"`
 	Reason   baseline.Reason `json:"reason,omitempty"`
 }
 
@@ -34,8 +35,12 @@ func (s *pairStats) added(d *baseline.Delta) []LineReport {
 	if d == nil {
 		return nil
 	}
-	out := make([]LineReport, len(d.AddedLines))
-	for i, l := range d.AddedLines {
+	return s.withValues(d.AddedLines)
+}
+
+func (s *pairStats) withValues(lines []baseline.Line) []LineReport {
+	out := make([]LineReport, len(lines))
+	for i, l := range lines {
 		key := l
 		key.Value = ""
 		v := s.values[key]
@@ -52,6 +57,7 @@ type Counts struct {
 	DataMismatch int `json:"data_mismatch"`
 	Stale        int `json:"stale"`
 	ContextDiffs int `json:"context_differs"`
+	Unstable     int `json:"unstable"`
 }
 
 func (r *report) writeJSON(w io.Writer, exit int, j *baseline.Judgement) error {
@@ -76,12 +82,13 @@ func (r *report) writeJSON(w io.Writer, exit int, j *baseline.Judgement) error {
 			Counts: Counts{
 				Mismatches: s.mismatches, Missing: s.missing, Unmapped: s.unmapped,
 				Unserved: s.unserved, DataMismatch: s.data, Stale: s.stale,
-				ContextDiffs: s.contextDiffs,
+				ContextDiffs: s.contextDiffs, Unstable: s.unstable,
 			},
 			Causes:   described,
-			Lines:    s.baseline().Lines,
+			Lines:    s.withValues(s.baseline().Lines),
 			Baseline: delta,
 			Added:    s.added(delta),
+			Unstable: s.unstableLines,
 			Reason:   reason,
 		}
 	}

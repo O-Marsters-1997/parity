@@ -47,6 +47,7 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 			&cli.StringFlag{Name: "write-baseline", Usage: "write this run's lines and causes to this JSON file"},
 			&cli.StringFlag{Name: "baseline", Usage: "after the report, print each pair's verdict against a --write-baseline file"},
 			&cli.BoolFlag{Name: "fail-on-regression", Usage: "exit 1 only for a regressed pair, a data-mismatch or a failing pair with no baseline; needs --baseline"},
+			&cli.IntFlag{Name: "repeat", Value: 1, Usage: "measure each state this many times; a mismatch that differs between repeats prints as unstable and never fails the run"},
 			&cli.BoolFlag{Name: "json", Usage: "print one JSON report (exit code, and per pair its counts, causes, lines and baseline verdict) instead of text"},
 			browserFlag,
 		},
@@ -67,6 +68,9 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 					break
 				}
 			}
+			if cmd.Int("repeat") < 1 {
+				return cli.Exit("--repeat must be at least 1", check.ExitSetup)
+			}
 			code, err := check.Run(ctx, check.Options{
 				Summary:          cmd.Bool("summary"),
 				Version:          cmd.Root().Version,
@@ -74,6 +78,7 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 				Baseline:         cmd.String("baseline"),
 				WriteBaseline:    cmd.String("write-baseline"),
 				FailOnRegression: cmd.Bool("fail-on-regression"),
+				Repeat:           int(cmd.Int("repeat")),
 				JSON:             cmd.Bool("json"),
 				Root:             root,
 				Manifest:         mf,
