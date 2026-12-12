@@ -32,10 +32,12 @@ func TestRun_json(t *testing.T) {
 		t.Fatalf("decode %q: %v", out.String(), err)
 	}
 
+	one := 1
 	want := check.Report{Exit: check.ExitMismatch, Pairs: []check.PairReport{{
 		ID:       "home",
 		Failed:   true,
 		Counts:   check.Counts{Mismatches: 1},
+		Regions:  []check.RegionReport{{Region: "btn", Before: &one, After: 1, Verdict: baseline.VerdictStalled}},
 		Lines:    []check.LineReport{{Line: baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800"}, AppValue: "40px", PrototypeValue: "30px"}},
 		Baseline: &baseline.Delta{Before: 1, After: 1, CausesBefore: 1, CausesNow: 1, Verdict: baseline.VerdictStalled},
 		Reason:   baseline.ReasonRegressed,
@@ -96,6 +98,26 @@ func TestRun_jsonAddedStyleLine(t *testing.T) {
 	pair := got.Pairs[0]
 	if pair.Baseline == nil || pair.Baseline.Verdict != baseline.VerdictRegressed || len(pair.Added) != 1 || pair.Added[0].AppValue != "16px" {
 		t.Errorf("Run JSON = verdict %v, added %+v, want regressed with one line carrying app value 16px", pair.Baseline, pair.Added)
+	}
+}
+
+func TestRun_summaryRegions(t *testing.T) {
+	run := homePairRunner(t)
+	clean := filepath.Join(t.TempDir(), "clean.json")
+	if _, err := run(button("30px", "20px"), check.Options{WriteBaseline: clean}); err != nil {
+		t.Fatal(err)
+	}
+	drifted := button("40px", "20px")
+	n := drifted.Nodes["btn"]
+	n.Region = "panel"
+	drifted.Nodes["btn"] = n
+
+	var out bytes.Buffer
+	if _, err := run(drifted, check.Options{Summary: true, Baseline: clean, Out: &out}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "  regions: panel 0 -> 1 (regressed)\n"; !strings.Contains(out.String(), want) {
+		t.Errorf("Run summary = %q, want it to contain %q", out.String(), want)
 	}
 }
 
