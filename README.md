@@ -84,6 +84,11 @@ mismatch that gets worse, such as padding 12px to 16px, judges as `regressed`. B
 loads, and its style lines without a value match any value; run `parity check --write-baseline <file>` again to
 record values.
 
+A baseline also records which elements it measured in each cell. A mismatch at an element and cell the
+baseline never measured, such as a new mapping's first lines, is newly measured: the verdict line adds
+`, newly measured N`, `--json` lists the lines as `newly_measured_lines`, and they never judge as
+`regressed`. A baseline written before this change has no record, so rewrite it once.
+
 To gate CI on an app that still has known mismatches, add `--fail-on-regression`. Then `check`
 exits 1 only when a pair regressed, a pair shows a data-mismatch, or a pair with no entry in the
 baseline has any failing line:

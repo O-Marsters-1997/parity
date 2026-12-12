@@ -43,9 +43,15 @@ type Line struct {
 	MissingUnits int    `json:"prototype,omitempty"`
 }
 
+type Site struct {
+	Element string `json:"element"`
+	Context string `json:"context"`
+}
+
 type PairBaseline struct {
-	Lines  []Line `json:"lines"`
-	Causes int    `json:"causes"`
+	Lines    []Line `json:"lines"`
+	Causes   int    `json:"causes"`
+	Measured []Site `json:"measured,omitempty"`
 }
 
 type Baseline struct {
@@ -110,13 +116,20 @@ type Delta struct {
 	Resolved     int     `json:"resolved"`
 	Verdict      Verdict `json:"verdict"`
 
-	AddedLines    []Line `json:"added_lines,omitempty"`
-	ResolvedLines []Line `json:"resolved_lines,omitempty"`
+	NewlyMeasured int `json:"newly_measured"`
+
+	AddedLines         []Line `json:"added_lines,omitempty"`
+	ResolvedLines      []Line `json:"resolved_lines,omitempty"`
+	NewlyMeasuredLines []Line `json:"newly_measured_lines,omitempty"`
 }
 
 func (d Delta) String() string {
-	return fmt.Sprintf("lines %d -> %d (%+d), causes %d -> %d, converted %d, added %d, resolved %d",
+	s := fmt.Sprintf("lines %d -> %d (%+d), causes %d -> %d, converted %d, added %d, resolved %d",
 		d.Before, d.After, d.After-d.Before, d.CausesBefore, d.CausesNow, d.Converted, d.Added, d.Resolved)
+	if d.NewlyMeasured > 0 {
+		s += fmt.Sprintf(", newly measured %d", d.NewlyMeasured)
+	}
+	return s
 }
 
 // PairStatus is what a run knew about a pair that a baseline does not store.
@@ -180,9 +193,15 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 	}
 	type site struct{ element, context string }
 	missingUnits := map[site]int{}
+	seenBefore := map[site]bool{}
+	for _, m := range before.Measured {
+		seenBefore[site{m.Element, m.Context}] = true
+	}
+	legacy := len(before.Measured) == 0
 	mismatchBefore, mismatchAfter := map[site]int{}, map[site]int{}
 	for _, l := range before.Lines {
 		s := site{l.Element, l.Context}
+		seenBefore[s] = true
 		switch l.Class {
 		case ClassMissing:
 			missingUnits[s] += l.units()
@@ -223,7 +242,11 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 	regression := false
 	for l, n := range now {
 		s := site{l.Element, l.Context}
-		if l.Class == ClassMismatch {
+		if l.Class == ClassMismatch && !legacy && !seenBefore[s] {
+			for range n {
+				d.NewlyMeasuredLines = append(d.NewlyMeasuredLines, l)
+			}
+		} else if l.Class == ClassMismatch {
 			for range max(0, n-was[l]) {
 				added[s] = append(added[s], l)
 			}
@@ -260,6 +283,8 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 	}
 	slices.SortFunc(d.AddedLines, compareLine)
 	slices.SortFunc(d.ResolvedLines, compareLine)
+	slices.SortFunc(d.NewlyMeasuredLines, compareLine)
+	d.NewlyMeasured = len(d.NewlyMeasuredLines)
 	d.Added, d.Resolved = len(d.AddedLines), len(d.ResolvedLines)
 	switch {
 	case clean:

@@ -56,6 +56,40 @@ func TestJudge(t *testing.T) {
 	}
 }
 
+func TestJudge_newlyMeasured(t *testing.T) {
+	line := func(element string) baseline.Line {
+		return baseline.Line{Class: baseline.ClassMismatch, Element: element, Property: "margin-top", Context: "default@800"}
+	}
+	other := baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800"}
+	site := func(element string) baseline.Site { return baseline.Site{Element: element, Context: "default@800"} }
+	judge := func(before baseline.PairBaseline, after []baseline.Line) baseline.Delta {
+		old := baseline.Baseline{Pairs: map[string]baseline.PairBaseline{"p": before}}
+		now := baseline.Baseline{Pairs: map[string]baseline.PairBaseline{"p": {Lines: after, Causes: len(after)}}}
+		return baseline.Judge(old, now, map[string]baseline.PairStatus{"p": {}}).Deltas["p"]
+	}
+	measured := baseline.PairBaseline{Lines: []baseline.Line{other}, Causes: 1, Measured: []baseline.Site{site("btn")}}
+
+	d := judge(measured, []baseline.Line{other, line("rg"), line("rg")})
+	if d.Verdict != baseline.VerdictStalled || d.NewlyMeasured != 2 || d.Added != 0 || len(d.NewlyMeasuredLines) != 2 {
+		t.Errorf("unmeasured site = %s (%s), want stalled with 2 newly measured and none added", d.Verdict, d)
+	}
+
+	d = judge(measured, []baseline.Line{line("rg"), line("rg")})
+	if d.Verdict != baseline.VerdictProgress || d.NewlyMeasured != 2 {
+		t.Errorf("unmeasured site beside a fix = %s (%s), want progress", d.Verdict, d)
+	}
+
+	measured.Measured = append(measured.Measured, site("rg"))
+	if d := judge(measured, []baseline.Line{other, line("rg")}); d.Verdict != baseline.VerdictRegressed || d.NewlyMeasured != 0 {
+		t.Errorf("site that measured clean = %s (%s), want regressed", d.Verdict, d)
+	}
+
+	measured.Measured = nil
+	if d := judge(measured, []baseline.Line{other, line("rg")}); d.Verdict != baseline.VerdictRegressed || d.NewlyMeasured != 0 {
+		t.Errorf("baseline without measured = %s (%s), want regressed", d.Verdict, d)
+	}
+}
+
 func TestJudge_value(t *testing.T) {
 	pad := func(value string) baseline.Line {
 		return baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "padding-top", Context: "default@800", Value: value}
