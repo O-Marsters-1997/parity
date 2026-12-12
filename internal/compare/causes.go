@@ -18,6 +18,7 @@ type Cause struct {
 	Width    int
 	Earliest string
 	Members  []int
+	Depth    int
 }
 
 func Group(ms []Mismatch, order []string) []Cause {
@@ -88,6 +89,7 @@ func Group(ms []Mismatch, order []string) []Cause {
 
 	slices.SortFunc(causes, func(a, b Cause) int {
 		return cmp.Or(
+			cmp.Compare(a.Depth, b.Depth),
 			cmp.Compare(len(b.Members), len(a.Members)),
 			cmp.Compare(a.Members[0], b.Members[0]),
 		)
@@ -105,7 +107,9 @@ func newCause(ms []Mismatch, order []string, members []int, offset bool) Cause {
 		}
 		return len(order)
 	}
+	c.Depth = first.Depth
 	for _, i := range members {
+		c.Depth = min(c.Depth, ms[i].Depth)
 		if rank(ms[i].Element) < rank(c.Earliest) {
 			c.Earliest = ms[i].Element
 		}

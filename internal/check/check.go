@@ -269,11 +269,12 @@ type pairStats struct {
 	values                                                                       map[baseline.Line][2]string
 	unstableLines                                                                []LineReport
 	failed                                                                       bool
+	region                                                                       map[string]string
 }
 
 func (r *report) pair(ctx context.Context, pg page) error {
 	p := pg.pair
-	r.cur = &pairStats{id: p.ID, elements: map[string]int{}, props: map[string]int{}, values: map[baseline.Line][2]string{}}
+	r.cur = &pairStats{id: p.ID, elements: map[string]int{}, props: map[string]int{}, values: map[baseline.Line][2]string{}, region: map[string]string{}}
 	for _, e := range p.Elements {
 		r.cur.order = append(r.cur.order, e.Name)
 	}
@@ -432,6 +433,7 @@ func (r *report) compare(p manifest.Pair, state string, width int, app, proto co
 		delete(proto.Instances, e.Name)
 		known = slices.DeleteFunc(slices.Clone(known), func(k manifest.KnownDiff) bool { return k.Element == e.Name })
 	}
+	r.cur.noteRegions(app, proto)
 	return compare.Compare(state, width, app, proto, known)
 }
 
@@ -520,7 +522,7 @@ func (r *report) warn(fails bool, count *int, format string, args ...any) {
 	r.warnings = append(r.warnings, line)
 }
 
-func (s *pairStats) summary() []string {
+func (s *pairStats) summary(old *baseline.PairBaseline) []string {
 	out := []string{fmt.Sprintf("%s: %d mismatches, %d missing, %d unmapped, %d unserved, %d data-mismatch, %d context-differs",
 		s.id, s.mismatches, s.missing, s.unmapped, s.unserved, s.data, s.contextDiffs)}
 	for _, c := range []struct {
@@ -538,6 +540,9 @@ func (s *pairStats) summary() []string {
 			parts[i] = fmt.Sprintf("%s %d", k, c.counts[k])
 		}
 		out = append(out, fmt.Sprintf("  %s: %s", c.label, strings.Join(parts, ", ")))
+	}
+	if rs := s.regions(old); len(rs) > 0 {
+		out = append(out, "  regions: "+formatRegions(rs))
 	}
 	if causes := s.causes(); len(causes) > 0 {
 		out = append(out, fmt.Sprintf("  causes: %d", len(causes)))
@@ -584,7 +589,7 @@ func (r *report) writeText(w io.Writer, j *baseline.Judgement) error {
 	var out []string
 	if r.o.Summary {
 		for _, s := range r.pairs {
-			out = append(out, s.summary()...)
+			out = append(out, s.summary(r.oldPair(s.id))...)
 		}
 	} else {
 		out = slices.Clone(r.data)

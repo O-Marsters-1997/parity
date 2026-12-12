@@ -18,6 +18,7 @@ type PairReport struct {
 	Failed   bool            `json:"failed"`
 	Counts   Counts          `json:"counts"`
 	Causes   []string        `json:"causes"`
+	Regions  []RegionReport  `json:"regions"`
 	Lines    []LineReport    `json:"lines"`
 	Baseline *baseline.Delta `json:"baseline,omitempty"`
 	Added    []LineReport    `json:"added,omitempty"`
@@ -85,6 +86,7 @@ func (r *report) writeJSON(w io.Writer, exit int, j *baseline.Judgement) error {
 				ContextDiffs: s.contextDiffs, Unstable: s.unstable,
 			},
 			Causes:   described,
+			Regions:  s.regions(r.oldPair(s.id)),
 			Lines:    s.withValues(s.baseline().Lines),
 			Baseline: delta,
 			Added:    s.added(delta),

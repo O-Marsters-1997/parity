@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 )
@@ -176,6 +177,26 @@ func Judge(old, now Baseline, status map[string]PairStatus) Judgement {
 		j.Regressed = j.Regressed || d.Verdict == VerdictRegressed || s.DataMismatch
 	}
 	return j
+}
+
+func ByRegion(before, after PairBaseline, regionOf func(Line) string) map[string]Delta {
+	split := func(p PairBaseline) map[string][]Line {
+		out := map[string][]Line{}
+		for _, l := range p.Lines {
+			if l.Class == ClassNotice {
+				continue
+			}
+			r := regionOf(l)
+			out[r] = append(out[r], l)
+		}
+		return out
+	}
+	b, a := split(before), split(after)
+	out := map[string]Delta{}
+	for _, r := range slices.Concat(slices.Collect(maps.Keys(b)), slices.Collect(maps.Keys(a))) {
+		out[r] = compareLines(PairBaseline{Lines: b[r]}, PairBaseline{Lines: a[r]}, len(a[r]) == 0)
+	}
+	return out
 }
 
 func changedValue(l Line, before []Line) bool {

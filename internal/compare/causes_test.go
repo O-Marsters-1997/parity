@@ -22,6 +22,18 @@ func TestGroup_consequencesAreNotCauses(t *testing.T) {
 	}
 }
 
+func TestGroup_shallowestCauseFirst(t *testing.T) {
+	ms := []compare.Mismatch{
+		{Element: "ic", State: "default", Width: 1440, Property: compare.PropFontSize, App: "10px", Prototype: "12px", Source: "a", Depth: 2},
+		{Element: "ic", State: "default", Width: 1440, Property: compare.PropFontSize, App: "10px", Prototype: "12px", Source: "a", Depth: 2},
+		{Element: "panel", State: "default", Width: 1440, Property: compare.PropTop, App: "116px", Prototype: "100px", Depth: 0},
+	}
+	got := compare.Group(ms, nil)
+	if len(got) != 2 || got[0].Element != "panel" || got[0].Depth != 0 || got[1].Depth != 2 {
+		t.Errorf("Group = %+v, want the depth-0 panel cause first", got)
+	}
+}
+
 func TestGroup_unitlessCauseHasNoDelta(t *testing.T) {
 	ms := []compare.Mismatch{
 		{Element: "cite", State: "default", Width: 1440, Property: compare.PropFontWeight, App: "400", Prototype: "590"},

@@ -67,6 +67,12 @@ parity check --pair session --summary --baseline design/parity/session.json
 session: regressed: lines 262 -> 329 (+67), causes 15 -> 26, converted 0, added 82, resolved 15
 ```
 
+`--summary` also prints a `regions:` line, the line count per region before and after the baseline,
+with `(regressed)` on a region that gained a line. A region is the outermost mapped ancestor of an
+element, so `panel 80 -> 20, rail 30 -> 45 (regressed), header 12 -> 3` shows where a whole-screen
+pass went wrong. Without a baseline it shows the current counts alone. Causes are listed outside-in:
+a container offset comes before a leaf's font-size.
+
 `check` exits 1 on any mismatch, missing element, context difference, unserved URL, data-mismatch or
 unmapped `required` class, 2 on a setup error, and 0 otherwise. The baseline verdict is printed and does not change the exit code.
 
@@ -104,7 +110,7 @@ Unstable lines never fail the run and never enter a baseline. In `--json` they c
 GitHub action runs `--repeat 2`.
 
 For tools, add `--json`. `check` then prints one JSON object in place of the text report. It holds
-the exit code and, for each pair, its counts, causes and lines, plus its verdict when a baseline
+the exit code and, for each pair, its counts, causes, regions and lines, plus its verdict when a baseline
 was given. A failing pair also carries one `reason`: `data_mismatch`, `unserved`, `no_baseline`,
 `prototype_moved` (regressed while the prototype commit changed), `regressed`, or
 `environment_differs` (the baseline's `env` differs from this run's). Passing pairs carry none. A `context differs` line counts under `context_differs`, never under `missing`. The exit code is the same either way.
