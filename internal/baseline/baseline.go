@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-
-	"github.com/O-Marsters-1997/parity/internal/compare"
 )
 
 type Verdict string
@@ -61,33 +59,6 @@ type Cell struct {
 }
 
 func (c Cell) String() string { return fmt.Sprintf("%s@%d", c.State, c.Width) }
-
-// Lines is the baseline lines one cell's comparison produced.
-func Lines(cell Cell, res compare.Result) []Line {
-	var out []Line
-	for _, m := range res.Mismatches {
-		out = append(out, Line{Class: ClassMismatch, Element: m.Element, Property: string(m.Property), Context: Cell{m.State, m.Width}.String()})
-	}
-	for _, m := range res.Missing {
-		out = append(out, Line{Class: ClassMissing, Element: m.Element, Context: cell.String(), Instance: m.Context, MissingUnits: m.Prototype})
-	}
-	for _, c := range res.ContextDiffs {
-		out = append(out, Line{Class: ClassContext, Element: c, Context: cell.String()})
-	}
-	for _, u := range res.Unserved {
-		out = append(out, Line{Class: ClassUnserved, Element: u, Context: cell.String()})
-	}
-	for _, name := range res.TagGaps {
-		out = append(out, Line{Class: ClassUnmapped, Element: "tag gap " + name})
-	}
-	for _, u := range res.UnmappedApp {
-		out = append(out, Line{Class: ClassUnmapped, Element: "app " + u})
-	}
-	for _, u := range res.UnmappedPrototype {
-		out = append(out, Line{Class: ClassUnmapped, Element: "prototype " + u})
-	}
-	return out
-}
 
 // NewPair sorts lines and counts a repeated unmapped line once.
 func NewPair(lines []Line, causes int) PairBaseline {

@@ -5,8 +5,42 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/O-Marsters-1997/parity/internal/baseline"
+	"github.com/O-Marsters-1997/parity/internal/compare"
 	"github.com/O-Marsters-1997/parity/internal/manifest"
 )
+
+func TestReport_differences(t *testing.T) {
+	r := &report{cur: &pairStats{}, o: Options{Manifest: manifest.Manifest{Parity: manifest.Settings{Required: []string{"p"}}}}}
+	res := compare.Result{
+		Missing:           []compare.Miss{{Element: "glyph", Context: "tbl", Prototype: 8}},
+		ContextDiffs:      []string{"x"},
+		Unserved:          []string{"/u"},
+		TagGaps:           []string{"g"},
+		UnmappedApp:       []string{"a"},
+		UnmappedPrototype: []string{"p", "q"},
+	}
+	got := r.differences(manifest.Pair{}, baseline.Cell{State: "default", Width: 800}, res)
+	var lines []baseline.Line
+	for _, d := range got {
+		lines = append(lines, d.line)
+	}
+	wantLines := []baseline.Line{
+		{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800", Instance: "tbl", MissingUnits: 8},
+		{Class: baseline.ClassContext, Element: "x", Context: "default@800"},
+		{Class: baseline.ClassUnserved, Element: "/u", Context: "default@800"},
+		{Class: baseline.ClassUnmapped, Element: "tag gap g"},
+		{Class: baseline.ClassUnmapped, Element: "app a"},
+		{Class: baseline.ClassUnmapped, Element: "prototype p"},
+		{Class: baseline.ClassUnmapped, Element: "prototype q"},
+	}
+	if diff := cmp.Diff(wantLines, lines); diff != "" {
+		t.Errorf("differences lines (-want +got):\n%s", diff)
+	}
+	if got[5].text != "unmapped required prototype p [default@800]" || !got[5].fails || got[6].fails {
+		t.Errorf("required prototype = %+v, optional = %+v", got[5], got[6])
+	}
+}
 
 func TestSelectors_baseExcludesVariants(t *testing.T) {
 	elements := []manifest.Element{
