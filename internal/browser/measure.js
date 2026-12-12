@@ -73,7 +73,7 @@ async (args) => {
     const anc = mappedAncestor(el);
     const ab = anc?.el.getBoundingClientRect();
     const rel = anc ? { top: box.top - ab.top, left: box.left - ab.left } : null;
-    return { found: true, tag: el.tagName.toLowerCase(), context: anc?.name ?? "", rel, props: out };
+    return { found: true, tag: el.tagName.toLowerCase(), text: el.textContent.trim(), context: anc?.name ?? "", rel, props: out };
   };
   const instances = {};
   for (const [name, sel] of Object.entries(selectors)) {
