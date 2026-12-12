@@ -190,6 +190,21 @@ func TestShots_overlayFailureKeepsShooting(t *testing.T) {
 	}
 }
 
+func TestShots_foundNodesDoNotPanic(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Cleanup(srv.Close)
+	root := writeRepo(t, "[parity]\napp_url='"+srv.URL+"'\nwidths=[1440]\n[[pair]]\nid='rail'\nroute='/r'\nprototype='rail.html'\n")
+	s := &fakeShooter{}
+	m := &fakeMeasurer{snaps: map[bool]compare.Snapshot{
+		true:  {Nodes: map[string]compare.Node{"rail-item": node("flex", "4px")}},
+		false: {Nodes: map[string]compare.Node{"rail-item": node("flex", "8px")}},
+	}}
+	runCmd(t, m, s, "shots", "--root", root)
+	if len(s.paths) != 2 {
+		t.Errorf("screenshots taken = %d, want 2", len(s.paths))
+	}
+}
+
 func shotsTargets(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	t.Cleanup(srv.Close)

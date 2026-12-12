@@ -161,7 +161,7 @@ func overlay(ctx context.Context, o Options, p manifest.Pair, st manifest.State,
 	if err != nil {
 		return fmt.Errorf("measure prototype: %w", err)
 	}
-	r := &report{o: o}
+	r := &report{o: o, cur: &pairStats{region: map[string]string{}}}
 	names := flaggedNames(r.compare(p, st.Name, w, app, proto))
 	return writeOverlay(base+"app.png", base+"prototype.png", base+"overlay.png", flaggedBoxes(app, names), flaggedBoxes(proto, names))
 }
