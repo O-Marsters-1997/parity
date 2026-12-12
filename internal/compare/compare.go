@@ -80,6 +80,8 @@ type Node struct {
 
 	Context string
 	Rel     *Offset // nil without a mapped ancestor
+	Depth   int     // mapped ancestors above this node
+	Region  string  // outermost mapped ancestor, or the node's own element when it has none
 }
 
 type Offset struct{ Top, Left float64 }
@@ -106,6 +108,8 @@ type Mismatch struct {
 	Prototype string
 	Source    string
 	Within    string // mapped ancestor whose shift explains a top or left mismatch
+	Depth     int    // mapped ancestors above the element
+	Region    string
 }
 
 type Miss struct {
@@ -330,7 +334,7 @@ func compareNode(res *Result, used map[int]bool, name, state string, width int, 
 			used[i] = true
 			continue
 		}
-		res.Mismatches = append(res.Mismatches, Mismatch{Element: name, State: state, Width: width, Property: prop, App: av, Prototype: pv, Within: within(prop, a, p)})
+		res.Mismatches = append(res.Mismatches, Mismatch{Element: name, State: state, Width: width, Property: prop, App: av, Prototype: pv, Within: within(prop, a, p), Depth: min(a.Depth, p.Depth), Region: cmp.Or(a.Region, p.Region)})
 	}
 }
 

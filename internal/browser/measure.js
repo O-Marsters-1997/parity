@@ -52,14 +52,15 @@ async (args) => {
   };
   const matched = new Set();
   const nodes = {};
-  const mappedAncestor = (e) => {
+  const mappedAncestors = (e) => {
+    const chain = [];
     for (let a = e.parentElement; a; a = a.parentElement) {
       const hit = Object.entries(selectors).find(([, sel]) => a.matches(sel));
-      if (hit) return { name: hit[0], el: a };
+      if (hit) chain.push({ name: hit[0], el: a });
     }
-    return null;
+    return chain;
   };
-  const measureEl = (el) => {
+  const measureEl = (el, name) => {
     const box = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
     const out = {
@@ -70,16 +71,17 @@ async (args) => {
       const v = cs.getPropertyValue(cssName[p] ?? p);
       out[p] = colourProps.has(p) ? normColour(v) : v;
     }
-    const anc = mappedAncestor(el);
+    const chain = mappedAncestors(el);
+    const anc = chain[0];
     const ab = anc?.el.getBoundingClientRect();
     const rel = anc ? { top: box.top - ab.top, left: box.left - ab.left } : null;
-    return { found: true, tag: el.tagName.toLowerCase(), text: el.textContent.trim(), context: anc?.name ?? "", rel, props: out };
+    return { found: true, tag: el.tagName.toLowerCase(), text: el.textContent.trim(), context: anc?.name ?? "", depth: chain.length, region: chain.at(-1)?.name ?? name, rel, props: out };
   };
   const instances = {};
   for (const [name, sel] of Object.entries(selectors)) {
     const all = [...document.querySelectorAll(sel)];
     all.forEach((e) => matched.add(e));
-    instances[name] = all.filter(rendered).map(measureEl);
+    instances[name] = all.filter(rendered).map((e) => measureEl(e, name));
     nodes[name] = instances[name][0] ?? { found: false, props: {} };
   }
 
