@@ -227,7 +227,30 @@ func load(bc playwright.BrowserContext, t Target, fn func(playwright.Page, *serv
 			return err
 		}
 	}
+	if err := settle(page, t.URL); err != nil {
+		return err
+	}
 	return fn(page, sv)
+}
+
+const settleJS = `([quiet, cap]) => new Promise((resolve) => {
+  let idle, hard;
+  const done = (ok) => { observer.disconnect(); clearTimeout(idle); clearTimeout(hard); resolve(ok); };
+  const observer = new MutationObserver(() => { clearTimeout(idle); idle = setTimeout(() => done(true), quiet); });
+  observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  idle = setTimeout(() => done(true), quiet);
+  hard = setTimeout(() => done(false), cap);
+})`
+
+func settle(page playwright.Page, url string) error {
+	ok, err := page.Evaluate(settleJS, []any{500, 10000})
+	if err != nil {
+		return fmt.Errorf("settle %s: %w", url, err)
+	}
+	if ok != true {
+		return fmt.Errorf("%s never settled: the DOM kept changing for 10s", url)
+	}
+	return nil
 }
 
 func measure(page playwright.Page, t Target) (compare.Snapshot, error) {

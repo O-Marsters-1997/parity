@@ -111,6 +111,46 @@ func TestChromium_Measure_SharedWorkerStream(t *testing.T) {
 	}
 }
 
+func serveHTML(t *testing.T, html string) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(html)) }))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func TestChromium_Measure_Settles(t *testing.T) {
+	c := &browser.Chromium{}
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	t.Run("late render replaces an infinite placeholder", func(t *testing.T) {
+		url := serveHTML(t, `<!doctype html><style>@keyframes p{50%{opacity:.5}} .ph{animation:p 1s infinite}</style>
+<div id="root"><div class="ph" id="ph" data-component="Skeleton">...</div></div>
+<script>setTimeout(() => { document.getElementById("root").innerHTML = '<div id="real" data-component="Real">done</div>' }, 1000)</script>`)
+		got, err := c.Measure(context.Background(), browser.Target{URL: url, Width: 800, Selectors: map[string]string{"real": "#real", "ph": "#ph"}, App: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.Nodes["real"].Found {
+			t.Errorf("content missing from %+v", got.Nodes)
+		}
+		if got.Nodes["ph"].Found {
+			t.Errorf("placeholder measured: %+v", got.Nodes)
+		}
+	})
+
+	t.Run("a page that never stops mutating is a setup error", func(t *testing.T) {
+		url := serveHTML(t, `<!doctype html><div id="a">x</div><script>setInterval(() => { document.getElementById("a").textContent = Math.random() }, 50)</script>`)
+		_, err := c.Measure(context.Background(), browser.Target{URL: url, Width: 800, App: true})
+		if err == nil || !strings.Contains(err.Error(), url) {
+			t.Errorf("err = %v, want one naming %s", err, url)
+		}
+	})
+}
+
 func TestChromium_Measure(t *testing.T) {
 	url := serve(t)
 	sel := map[string]string{"card": "#card", "ghost": "#nope"}
