@@ -46,6 +46,7 @@ type Options struct {
 	Measurer         Measurer
 	Shooter          Shooter
 	State            string
+	AppURL           string
 	Summary          bool // print per-pair counts instead of every line
 	Version          string
 	Baseline         string
@@ -78,7 +79,11 @@ func prepare(ctx context.Context, o Options) ([]page, error) {
 			return nil, fmt.Errorf("no pair %q in manifest", o.Pair)
 		}
 	}
-	appURL, err := resolveAppURL(o.Root, o.Manifest.Parity.AppURL)
+	appURL := o.Manifest.Parity.AppURL
+	if o.AppURL != "" {
+		appURL = o.AppURL
+	}
+	appURL, err := resolveAppURL(o.Root, appURL)
 	if err != nil {
 		return nil, err
 	}
