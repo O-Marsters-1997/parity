@@ -19,6 +19,25 @@ type PairReport struct {
 	Causes   []string        `json:"causes"`
 	Lines    []baseline.Line `json:"lines"`
 	Baseline *baseline.Delta `json:"baseline,omitempty"`
+	Added    []LineReport    `json:"added,omitempty"`
+}
+
+type LineReport struct {
+	baseline.Line
+	AppValue       string `json:"app_value,omitempty"`
+	PrototypeValue string `json:"prototype_value,omitempty"`
+}
+
+func (s *pairStats) added() []LineReport {
+	if s.delta == nil {
+		return nil
+	}
+	out := make([]LineReport, len(s.delta.AddedLines))
+	for i, l := range s.delta.AddedLines {
+		v := s.values[l]
+		out[i] = LineReport{Line: l, AppValue: v[0], PrototypeValue: v[1]}
+	}
+	return out
 }
 
 type Counts struct {
@@ -50,6 +69,7 @@ func (r *report) writeJSON(exit int) error {
 			Causes:   described,
 			Lines:    s.baseline().Lines,
 			Baseline: s.delta,
+			Added:    s.added(),
 		}
 	}
 	enc := json.NewEncoder(r.o.Out)

@@ -92,11 +92,13 @@ func Lines(cell Cell, res compare.Result) []Line {
 // NewPair sorts lines and counts a repeated unmapped line once.
 func NewPair(lines []Line, causes int) PairBaseline {
 	lines = slices.Clone(lines)
-	slices.SortFunc(lines, func(a, b Line) int {
-		return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context), cmp.Compare(a.Instance, b.Instance))
-	})
+	slices.SortFunc(lines, compareLine)
 	lines = slices.CompactFunc(lines, func(a, b Line) bool { return a == b && a.Class == ClassUnmapped })
 	return PairBaseline{Lines: lines, Causes: causes}
+}
+
+func compareLine(a, b Line) int {
+	return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context), cmp.Compare(a.Instance, b.Instance), cmp.Compare(a.MissingUnits, b.MissingUnits))
 }
 
 func Read(path string) (Baseline, error) {
@@ -133,6 +135,9 @@ type Delta struct {
 	Added        int     `json:"added"`
 	Resolved     int     `json:"resolved"`
 	Verdict      Verdict `json:"verdict"`
+
+	AddedLines    []Line `json:"added_lines,omitempty"`
+	ResolvedLines []Line `json:"resolved_lines,omitempty"`
 }
 
 func (d Delta) String() string {
@@ -220,35 +225,48 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 		return m
 	}
 	was, now := count(before.Lines), count(after.Lines)
-	added, resolved := map[site]int{}, map[site]int{}
+	added, resolved := map[site][]Line{}, map[site][]Line{}
 	regression := false
 	for l, n := range now {
 		s := site{l.Element, l.Context}
 		if l.Class == ClassMismatch {
-			added[s] += max(0, n-was[l])
+			for range max(0, n-was[l]) {
+				added[s] = append(added[s], l)
+			}
 			if n > was[l] && missingUnits[s] == 0 {
 				regression = true
 			}
 		} else if n > was[l] {
-			d.Added += n - was[l]
+			for range n - was[l] {
+				d.AddedLines = append(d.AddedLines, l)
+			}
 			regression = true
 		}
 	}
 	for l, n := range was {
 		if l.Class == ClassMissing {
-			resolved[site{l.Element, l.Context}] += l.units() * max(0, n-now[l])
+			s := site{l.Element, l.Context}
+			for range l.units() * max(0, n-now[l]) {
+				resolved[s] = append(resolved[s], l)
+			}
 		} else {
-			d.Resolved += max(0, n-now[l])
+			for range max(0, n-now[l]) {
+				d.ResolvedLines = append(d.ResolvedLines, l)
+			}
 		}
 	}
 	newlyMeasured := false
-	for s, n := range added {
-		d.Added += n - converted[s]
-		newlyMeasured = newlyMeasured || missingUnits[s] > 0 && n > converted[s]
+	for s, ls := range added {
+		slices.SortFunc(ls, compareLine)
+		d.AddedLines = append(d.AddedLines, ls[:max(0, len(ls)-converted[s])]...)
+		newlyMeasured = newlyMeasured || missingUnits[s] > 0 && len(ls) > converted[s]
 	}
-	for s, n := range resolved {
-		d.Resolved += max(0, n-converted[s])
+	for s, ls := range resolved {
+		d.ResolvedLines = append(d.ResolvedLines, ls[:max(0, len(ls)-converted[s])]...)
 	}
+	slices.SortFunc(d.AddedLines, compareLine)
+	slices.SortFunc(d.ResolvedLines, compareLine)
+	d.Added, d.Resolved = len(d.AddedLines), len(d.ResolvedLines)
 	switch {
 	case clean:
 		d.Verdict = VerdictPass
