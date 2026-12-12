@@ -21,6 +21,10 @@ func TestJudge(t *testing.T) {
 	mismatch := baseline.Line{Class: baseline.ClassMismatch, Element: "row", Property: "top", Context: "default@800"}
 	other := baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800"}
 	extra := baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "height", Context: "default@800"}
+	fold := func(instance string) baseline.Line {
+		return baseline.Line{Class: baseline.ClassMissing, Element: "fold", Context: "default@800", Instance: instance}
+	}
+	notice := baseline.Line{Class: baseline.ClassNotice, Element: "tag gap rg"}
 
 	tests := []struct {
 		name          string
@@ -36,6 +40,8 @@ func TestJudge(t *testing.T) {
 		{"missing becomes mismatch", []baseline.Line{missing, other}, []baseline.Line{mismatch, other}, false, baseline.VerdictStalled, 1},
 		{"every converted line counts", []baseline.Line{missing, missing, missing}, []baseline.Line{mismatch, mismatch, mismatch}, false, baseline.VerdictStalled, 3},
 		{"conversion alongside a fix", []baseline.Line{missing, extra}, []baseline.Line{mismatch}, false, baseline.VerdictProgress, 1},
+		{"instance renamed by a new mapping", []baseline.Line{fold("rail"), other}, []baseline.Line{fold("rg"), other}, false, baseline.VerdictStalled, 0},
+		{"notice appears", []baseline.Line{other}, []baseline.Line{other, notice}, false, baseline.VerdictStalled, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

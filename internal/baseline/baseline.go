@@ -26,6 +26,7 @@ const (
 	ClassContext  Class = "context"
 	ClassUnmapped Class = "unmapped"
 	ClassUnserved Class = "unserved"
+	ClassNotice   Class = "notice"
 )
 
 // Line is one difference in a pair. MissingUnits is how many elements a
@@ -66,7 +67,7 @@ func (c Cell) String() string { return fmt.Sprintf("%s@%d", c.State, c.Width) }
 func NewPair(lines []Line, causes int) PairBaseline {
 	lines = slices.Clone(lines)
 	slices.SortFunc(lines, compareLine)
-	lines = slices.CompactFunc(lines, func(a, b Line) bool { return a == b && a.Class == ClassUnmapped })
+	lines = slices.CompactFunc(lines, func(a, b Line) bool { return a == b && (a.Class == ClassUnmapped || a.Class == ClassNotice) })
 	return PairBaseline{Lines: lines, Causes: causes}
 }
 
@@ -187,7 +188,7 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 			missingUnits[s] += l.units()
 		case ClassMismatch:
 			mismatchBefore[s]++
-		case ClassContext, ClassUnmapped, ClassUnserved:
+		case ClassContext, ClassUnmapped, ClassUnserved, ClassNotice:
 		}
 	}
 	for _, l := range after.Lines {
@@ -203,6 +204,10 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 	count := func(ls []Line) map[Line]int {
 		m := map[Line]int{}
 		for _, l := range ls {
+			if l.Class == ClassNotice {
+				continue
+			}
+			l.Instance = ""
 			m[l]++
 		}
 		return m

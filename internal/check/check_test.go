@@ -29,7 +29,7 @@ func TestReport_differences(t *testing.T) {
 		{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800", Instance: "tbl", MissingUnits: 8},
 		{Class: baseline.ClassContext, Element: "x", Context: "default@800"},
 		{Class: baseline.ClassUnserved, Element: "/u", Context: "default@800"},
-		{Class: baseline.ClassUnmapped, Element: "tag gap g"},
+		{Class: baseline.ClassNotice, Element: "tag gap g"},
 		{Class: baseline.ClassUnmapped, Element: "app a"},
 		{Class: baseline.ClassUnmapped, Element: "prototype p"},
 		{Class: baseline.ClassUnmapped, Element: "prototype q"},
