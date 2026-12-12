@@ -32,16 +32,6 @@ var measureJS string
 
 const viewportHeight = 900
 
-var measuredProps = []compare.Property{
-	compare.PropTop, compare.PropLeft, compare.PropWidth, compare.PropHeight,
-	compare.PropPaddingTop, compare.PropPaddingRight, compare.PropPaddingBottom, compare.PropPaddingLeft,
-	compare.PropMarginTop, compare.PropMarginRight, compare.PropMarginBottom, compare.PropMarginLeft,
-	compare.PropRowGap, compare.PropColumnGap,
-	compare.PropFontSize, compare.PropFontWeight, compare.PropLineHeight, compare.PropLetterSpacing,
-	compare.PropColor, compare.PropBackground, compare.PropBorderColor,
-	compare.PropBorderWidth, compare.PropBorderRadius, compare.PropDisplay,
-}
-
 // Chromium measures pages in a headless Chromium it starts on first use. Call Close when done.
 type Chromium struct {
 	mu      sync.Mutex
@@ -150,7 +140,7 @@ func load(bc playwright.BrowserContext, t Target, fn func(playwright.Page, *serv
 
 func measure(page playwright.Page, t Target) (compare.Snapshot, error) {
 	var snap compare.Snapshot
-	args, err := json.Marshal(map[string]any{"selectors": t.Selectors, "props": measuredProps, "app": t.App})
+	args, err := json.Marshal(map[string]any{"selectors": t.Selectors, "props": compare.MeasuredProps(), "app": t.App})
 	if err != nil {
 		return snap, fmt.Errorf("encode measurement args: %w", err)
 	}
