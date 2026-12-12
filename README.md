@@ -80,7 +80,9 @@ parity check --baseline design/parity/session.json --fail-on-regression
 
 For tools, add `--json`. `check` then prints one JSON object in place of the text report. It holds
 the exit code and, for each pair, its counts, causes and lines, plus its verdict when a baseline
-was given. A `context differs` line counts under `context_differs`, never under `missing`. The exit code is the same either way.
+was given. A failing pair also carries one `reason`: `data_mismatch`, `unserved`, `no_baseline`,
+`prototype_moved` (regressed while the prototype commit changed), `regressed`, or
+`environment_differs` (defined, not yet reported). Passing pairs carry none. A `context differs` line counts under `context_differs`, never under `missing`. The exit code is the same either way.
 
 The other commands:
 

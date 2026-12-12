@@ -213,15 +213,16 @@ func MeasureDefault(ctx context.Context, o Options) (app, proto compare.Snapshot
 }
 
 type report struct {
-	o         Options
-	failed    bool
-	regressed bool
-	seen      map[string]bool
-	data      []string
-	warnings  []string
-	pairs     []*pairStats
-	cur       *pairStats
-	old       *baseline.Baseline
+	o          Options
+	failed     bool
+	regressed  bool
+	seen       map[string]bool
+	data       []string
+	warnings   []string
+	pairs      []*pairStats
+	cur        *pairStats
+	old        *baseline.Baseline
+	protoDrift bool
 
 	protoHead  string
 	protoDirty bool
@@ -236,6 +237,7 @@ type pairStats struct {
 	keys                                                               []baseline.Line
 	failed                                                             bool
 	delta                                                              *baseline.Delta
+	noBaseline                                                         bool
 }
 
 func (r *report) pair(ctx context.Context, pg page) error {
