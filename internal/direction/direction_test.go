@@ -62,7 +62,7 @@ func testManifest() manifest.Manifest {
 		Parity: manifest.Settings{Prototype: "proto", Ref: "ref"},
 		Pairs: []manifest.Pair{{
 			ID: "card", Prototype: "card.html?x=1",
-			Elements: []manifest.Element{{Name: "c", App: "card", Prototype: "card"}},
+			Elements: []manifest.Element{{Name: "c", App: `[data-component="card"]`, Prototype: ".card"}},
 		}},
 	}
 }

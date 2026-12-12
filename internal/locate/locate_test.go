@@ -8,7 +8,38 @@ import (
 	"testing"
 
 	"github.com/O-Marsters-1997/parity/internal/locate"
+	"github.com/O-Marsters-1997/parity/internal/manifest"
 )
+
+func TestElement(t *testing.T) {
+	root := t.TempDir()
+	proto := t.TempDir()
+	write(t, root, map[string]string{"a.tsx": "<i data-component=\"card\"/>\n"})
+	write(t, proto, map[string]string{"s.css": ".card {\n}\n.card-big {\n}\n"})
+	tests := []struct {
+		name       string
+		el         manifest.Element
+		app, proto []string
+	}{
+		{"selector", manifest.Element{App: `[data-component="card"]`, Prototype: ".card"}, []string{"a.tsx:1"}, []string{"s.css:1"}},
+		{"variant", manifest.Element{App: `[data-component="card"]`, Prototype: ".card.big", Class: "card-big"}, []string{"a.tsx:1"}, []string{"s.css:3"}},
+		{"bare app", manifest.Element{App: "card"}, []string{"a.tsx:1"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a, p, err := locate.Element(root, proto, tt.el)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if g := lines(t, a, root); !slices.Equal(g, tt.app) {
+				t.Errorf("app = %v, want %v", g, tt.app)
+			}
+			if g := lines(t, p, proto); !slices.Equal(g, tt.proto) {
+				t.Errorf("proto = %v, want %v", g, tt.proto)
+			}
+		})
+	}
+}
 
 func write(t *testing.T, root string, files map[string]string) {
 	t.Helper()
