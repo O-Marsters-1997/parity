@@ -34,6 +34,7 @@ func (r *report) baselineLines() ([]string, error) {
 	}
 	j := baseline.Judge(*r.old, b, status)
 	r.regressed = r.regressed || j.Regressed
+	r.protoDrift = j.PrototypeDrift != nil
 	var out []string
 	if d := j.VersionDrift; d != nil {
 		out = append(out, fmt.Sprintf("baseline: written by parity %s, this is %s; compare with care", d.Old, d.Now))
@@ -43,6 +44,7 @@ func (r *report) baselineLines() ([]string, error) {
 	}
 	for _, s := range r.pairs {
 		if j.NoBaseline[s.id] {
+			s.noBaseline = true
 			out = append(out, fmt.Sprintf("%s: no baseline for this pair", s.id))
 			continue
 		}

@@ -50,6 +50,12 @@ parity check --pair session --summary
 session: 138 mismatches, 46 missing, 152 unmapped, 0 unserved, 0 data-mismatch, 0 context-differs
 ```
 
+`check` and `shots` take `--app-url <url>` (or `file:<path>`) to override the manifest's `app_url`, for CI or a local repro against another server:
+
+```sh
+parity check --app-url http://127.0.0.1:7790
+```
+
 Record a baseline, then compare later runs with it:
 
 ```sh
@@ -74,7 +80,9 @@ parity check --baseline design/parity/session.json --fail-on-regression
 
 For tools, add `--json`. `check` then prints one JSON object in place of the text report. It holds
 the exit code and, for each pair, its counts, causes and lines, plus its verdict when a baseline
-was given. A `context differs` line counts under `context_differs`, never under `missing`. The exit code is the same either way.
+was given. A failing pair also carries one `reason`: `data_mismatch`, `unserved`, `no_baseline`,
+`prototype_moved` (regressed while the prototype commit changed), `regressed`, or
+`environment_differs` (defined, not yet reported). Passing pairs carry none. A `context differs` line counts under `context_differs`, never under `missing`. The exit code is the same either way.
 
 `check`, `shots` and `map` take `--browser native` (the default) or `--browser docker`. Docker mode
 starts `mcr.microsoft.com/playwright:v<driver>-noble`, measures in it and removes it on exit, so a

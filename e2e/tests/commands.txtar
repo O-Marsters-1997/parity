@@ -13,6 +13,10 @@ stderr 'unknown --browser'
 
 exec parity check --help
 stdout '--browser'
+stdout '--app-url'
+
+exec parity shots --help
+stdout '--app-url'
 
 -- design/manifest.toml --
 [parity]
