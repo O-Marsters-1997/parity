@@ -129,7 +129,10 @@ func TestChromium_Measure_Settles(t *testing.T) {
 	t.Run("late render replaces an infinite placeholder", func(t *testing.T) {
 		url := serveHTML(t, `<!doctype html><style>@keyframes p{50%{opacity:.5}} .ph{animation:p 1s infinite}</style>
 <div id="root"><div class="ph" id="ph" data-component="Skeleton">...</div></div>
-<script>setTimeout(() => { document.getElementById("root").innerHTML = '<div id="real" data-component="Real">done</div>' }, 1000)</script>`)
+<script>
+  const tick = setInterval(() => { document.getElementById("ph").textContent += "." }, 300);
+  setTimeout(() => { clearInterval(tick); document.getElementById("root").innerHTML = '<div id="real" data-component="Real">done</div>' }, 1000);
+</script>`)
 		got, err := c.Measure(context.Background(), browser.Target{URL: url, Width: 800, Selectors: map[string]string{"real": "#real", "ph": "#ph"}, App: true})
 		if err != nil {
 			t.Fatal(err)

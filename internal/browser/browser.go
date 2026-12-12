@@ -219,6 +219,9 @@ func load(bc playwright.BrowserContext, t Target, fn func(playwright.Page, *serv
 	if err != nil {
 		return fmt.Errorf("open page: %w", err)
 	}
+	if err := page.AddInitScript(playwright.Script{Content: playwright.String(trackMutationsJS)}); err != nil {
+		return fmt.Errorf("track mutations: %w", err)
+	}
 	if _, err := page.Goto(t.URL, playwright.PageGotoOptions{WaitUntil: playwright.WaitUntilStateNetworkidle}); err != nil {
 		return fmt.Errorf("load %s: %w", t.URL, err)
 	}
@@ -233,22 +236,35 @@ func load(bc playwright.BrowserContext, t Target, fn func(playwright.Page, *serv
 	return fn(page, sv)
 }
 
+const (
+	settleQuiet = 500 * time.Millisecond
+	settleCap   = 10 * time.Second
+)
+
+const trackMutationsJS = `(() => {
+  window.__parityLastMutation = performance.now();
+  new MutationObserver(() => { window.__parityLastMutation = performance.now(); })
+    .observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+})()`
+
 const settleJS = `([quiet, cap]) => new Promise((resolve) => {
-  let idle, hard;
-  const done = (ok) => { observer.disconnect(); clearTimeout(idle); clearTimeout(hard); resolve(ok); };
-  const observer = new MutationObserver(() => { clearTimeout(idle); idle = setTimeout(() => done(true), quiet); });
-  observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-  idle = setTimeout(() => done(true), quiet);
-  hard = setTimeout(() => done(false), cap);
+  const start = performance.now();
+  const poll = () => {
+    const now = performance.now();
+    if (now - window.__parityLastMutation >= quiet) return resolve(true);
+    if (now - start >= cap) return resolve(false);
+    setTimeout(poll, 50);
+  };
+  poll();
 })`
 
 func settle(page playwright.Page, url string) error {
-	ok, err := page.Evaluate(settleJS, []any{500, 10000})
+	ok, err := page.Evaluate(settleJS, []any{settleQuiet.Milliseconds(), settleCap.Milliseconds()})
 	if err != nil {
 		return fmt.Errorf("settle %s: %w", url, err)
 	}
-	if ok != true {
-		return fmt.Errorf("%s never settled: the DOM kept changing for 10s", url)
+	if settled, _ := ok.(bool); !settled {
+		return fmt.Errorf("%s never settled: the DOM kept changing for %s", url, settleCap)
 	}
 	return nil
 }
