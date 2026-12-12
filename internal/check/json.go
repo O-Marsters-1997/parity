@@ -20,6 +20,7 @@ type PairReport struct {
 	Lines    []baseline.Line `json:"lines"`
 	Baseline *baseline.Delta `json:"baseline,omitempty"`
 	Added    []LineReport    `json:"added,omitempty"`
+	Reason   baseline.Reason `json:"reason,omitempty"`
 }
 
 type LineReport struct {
@@ -58,6 +59,10 @@ func (r *report) writeJSON(exit int) error {
 		for j, c := range causes {
 			described[j] = describe(c)
 		}
+		var reason baseline.Reason
+		if s.failed {
+			reason = baseline.Classify(s.data, s.unserved, s.noBaseline, s.delta, r.protoDrift)
+		}
 		rep.Pairs[i] = PairReport{
 			ID:     s.id,
 			Failed: s.failed,
@@ -70,6 +75,7 @@ func (r *report) writeJSON(exit int) error {
 			Lines:    s.baseline().Lines,
 			Baseline: s.delta,
 			Added:    s.added(),
+			Reason:   reason,
 		}
 	}
 	enc := json.NewEncoder(r.o.Out)
