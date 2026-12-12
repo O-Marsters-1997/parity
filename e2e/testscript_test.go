@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/rogpeppe/go-internal/testscript"
@@ -44,8 +45,21 @@ func TestScripts(t *testing.T) {
 	testscript.Run(t, testscript.Params{
 		Dir: "tests",
 		Setup: func(env *testscript.Env) error {
+			cache, err := os.UserCacheDir()
+			if err != nil {
+				return err
+			}
+			if runtime.GOOS == "darwin" {
+				if err := os.MkdirAll(filepath.Join(env.WorkDir, "Library"), 0o755); err != nil {
+					return err
+				}
+				if err := os.Symlink(cache, filepath.Join(env.WorkDir, "Library", "Caches")); err != nil {
+					return err
+				}
+			}
 			env.Vars = append(env.Vars,
 				"HOME="+env.WorkDir,
+				"XDG_CACHE_HOME="+cache,
 				"PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"),
 			)
 			return nil
