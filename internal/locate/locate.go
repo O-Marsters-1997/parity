@@ -1,18 +1,40 @@
 package locate
 
 import (
+	"cmp"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/O-Marsters-1997/parity/internal/manifest"
 )
+
+var componentRE = regexp.MustCompile(`data-component="([^"]+)"`)
 
 // Location is a 1-based line in a file.
 type Location struct {
 	File string
 	Line int
+}
+
+func Element(root, protoDir string, e manifest.Element) (app, proto []Location, err error) {
+	if component := e.App; component != "" {
+		if sub := componentRE.FindStringSubmatch(component); sub != nil {
+			component = sub[1]
+		}
+		if app, err = App(root, component); err != nil {
+			return nil, nil, err
+		}
+	}
+	if class := cmp.Or(e.Class, strings.TrimPrefix(e.Prototype, ".")); class != "" {
+		if proto, err = Prototype(protoDir, class); err != nil {
+			return nil, nil, err
+		}
+	}
+	return app, proto, nil
 }
 
 // App returns every line under root containing data-component="<component>",
