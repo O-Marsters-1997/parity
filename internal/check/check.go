@@ -52,6 +52,7 @@ type Options struct {
 	Baseline         string
 	WriteBaseline    string
 	FailOnRegression bool
+	Repeat           int // measurements per cell; a mismatch that differs between them is unstable
 	JSON             bool
 	Out              io.Writer
 }
@@ -164,6 +165,9 @@ func cells(p manifest.Pair, widths []int, only int) iter.Seq2[manifest.State, in
 }
 
 func Run(ctx context.Context, o Options) (code int, err error) {
+	if o.Repeat < 0 {
+		return ExitSetup, errors.New("--repeat must be at least 1")
+	}
 	if o.FailOnRegression && o.Baseline == "" {
 		return ExitSetup, errors.New("--fail-on-regression needs --baseline")
 	}
@@ -234,14 +238,14 @@ type report struct {
 }
 
 type pairStats struct {
-	id                                                                 string
-	mismatches, missing, unmapped, unserved, data, stale, contextDiffs int
-	elements, props                                                    map[string]int
-	order                                                              []string
-	found                                                              []compare.Mismatch
-	keys                                                               []baseline.Line
-	values                                                             map[baseline.Line][2]string
-	failed                                                             bool
+	id                                                                           string
+	mismatches, missing, unmapped, unserved, data, stale, contextDiffs, unstable int
+	elements, props                                                              map[string]int
+	order                                                                        []string
+	found                                                                        []compare.Mismatch
+	keys                                                                         []baseline.Line
+	values                                                                       map[baseline.Line][2]string
+	failed                                                                       bool
 }
 
 func (r *report) pair(ctx context.Context, pg page) error {
@@ -257,15 +261,22 @@ func (r *report) pair(ctx context.Context, pg page) error {
 	staleCount := map[manifest.KnownDiff]int{}
 	for st, w := range cells(p, settings.Widths, r.o.Width) {
 		appT, protoT := pg.targets(st, w)
-		app, err := r.o.Measurer.Measure(ctx, appT)
-		if err != nil {
-			return fmt.Errorf("measure app %s@%d: %w", st.Name, w, err)
+		results := make([]compare.Result, max(1, r.o.Repeat))
+		for i := range results {
+			app, err := r.o.Measurer.Measure(ctx, appT)
+			if err != nil {
+				return fmt.Errorf("measure app %s@%d: %w", st.Name, w, err)
+			}
+			proto, err := r.o.Measurer.Measure(ctx, protoT)
+			if err != nil {
+				return fmt.Errorf("measure prototype %s@%d: %w", st.Name, w, err)
+			}
+			results[i] = r.compare(p, st.Name, w, app, proto)
 		}
-		proto, err := r.o.Measurer.Measure(ctx, protoT)
-		if err != nil {
-			return fmt.Errorf("measure prototype %s@%d: %w", st.Name, w, err)
+		res, unstable := settle(results)
+		for _, m := range unstable {
+			r.warn(false, &r.cur.unstable, "unstable %s [%s@%d] %s app %s, prototype %s", m.Element, m.State, m.Width, m.Property, m.App, m.Prototype)
 		}
-		res := r.compare(p, st.Name, w, app, proto)
 		runs++
 		where := fmt.Sprintf("[%s@%d]", st.Name, w)
 		if res.TextShare < compare.TextShareFloor {
@@ -301,6 +312,25 @@ func (r *report) pair(ctx context.Context, pg page) error {
 		}
 	}
 	return nil
+}
+
+func settle(results []compare.Result) (compare.Result, []compare.Mismatch) {
+	res := results[0]
+	if len(results) == 1 {
+		return res, nil
+	}
+	seen := map[compare.Mismatch]int{}
+	var order []compare.Mismatch
+	for _, rr := range results {
+		for _, m := range rr.Mismatches {
+			if seen[m] == 0 {
+				order = append(order, m)
+			}
+			seen[m]++
+		}
+	}
+	res.Mismatches = slices.DeleteFunc(slices.Clone(res.Mismatches), func(m compare.Mismatch) bool { return seen[m] != len(results) })
+	return res, slices.DeleteFunc(order, func(m compare.Mismatch) bool { return seen[m] == len(results) })
 }
 
 type difference struct {

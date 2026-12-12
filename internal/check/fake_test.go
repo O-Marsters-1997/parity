@@ -46,7 +46,10 @@ func homePairRunner(t *testing.T) func(app compare.Snapshot, o check.Options) (i
 		}}},
 	}
 	return func(app compare.Snapshot, o check.Options) (int, error) {
-		o.Root, o.Manifest, o.Measurer = root, mf, fakeMeasurer{app, protoButton}
+		o.Root, o.Manifest = root, mf
+		if o.Measurer == nil {
+			o.Measurer = fakeMeasurer{app, protoButton}
+		}
 		if o.Out == nil {
 			o.Out = io.Discard
 		}

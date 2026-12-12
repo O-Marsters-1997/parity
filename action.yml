@@ -131,7 +131,7 @@ runs:
         if [ -n "$PAIR" ]; then only=(--pair "$PAIR"); fi
         set +e
         parity check --browser docker --app-url "$APP_URL" --baseline "$BASELINE" "${only[@]}" \
-          --fail-on-regression --json --write-baseline "$out/baseline.json" \
+          --repeat 2 --fail-on-regression --json --write-baseline "$out/baseline.json" \
           > "$out/report.json" 2> "$out/stderr.log"
         code=$?
         echo "exit=$code" >> "$GITHUB_OUTPUT"

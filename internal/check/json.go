@@ -52,6 +52,7 @@ type Counts struct {
 	DataMismatch int `json:"data_mismatch"`
 	Stale        int `json:"stale"`
 	ContextDiffs int `json:"context_differs"`
+	Unstable     int `json:"unstable"`
 }
 
 func (r *report) writeJSON(w io.Writer, exit int, j *baseline.Judgement) error {
@@ -76,7 +77,7 @@ func (r *report) writeJSON(w io.Writer, exit int, j *baseline.Judgement) error {
 			Counts: Counts{
 				Mismatches: s.mismatches, Missing: s.missing, Unmapped: s.unmapped,
 				Unserved: s.unserved, DataMismatch: s.data, Stale: s.stale,
-				ContextDiffs: s.contextDiffs,
+				ContextDiffs: s.contextDiffs, Unstable: s.unstable,
 			},
 			Causes:   described,
 			Lines:    s.baseline().Lines,
