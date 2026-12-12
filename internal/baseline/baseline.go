@@ -199,6 +199,12 @@ func Judge(old, now Baseline, status map[string]PairStatus) Judgement {
 	return j
 }
 
+func changedValue(l Line, before []Line) bool {
+	return l.Value != "" && slices.ContainsFunc(before, func(b Line) bool {
+		return b.Class == ClassMismatch && b.Element == l.Element && b.Context == l.Context && b.Property == l.Property && b.Value != "" && b.Value != l.Value
+	})
+}
+
 func (l Line) units() int { return max(1, l.MissingUnits) }
 
 func compareLines(before, after PairBaseline, clean bool) Delta {
@@ -251,7 +257,7 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 			for range max(0, n-was[l]) {
 				added[s] = append(added[s], l)
 			}
-			if n > was[l] && missingUnits[s] == 0 {
+			if n > was[l] && (missingUnits[s] == 0 || changedValue(l, before.Lines)) {
 				regression = true
 			}
 		} else if n > was[l] {

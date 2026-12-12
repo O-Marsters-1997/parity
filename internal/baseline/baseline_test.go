@@ -67,6 +67,7 @@ func TestJudge_value(t *testing.T) {
 		{"style value holds", []baseline.Line{pad("12px")}, []baseline.Line{pad("12px")}, baseline.VerdictStalled},
 		{"old line matches any value", []baseline.Line{pad("")}, []baseline.Line{pad("16px")}, baseline.VerdictStalled},
 		{"old line does not hide a second line", []baseline.Line{pad("")}, []baseline.Line{pad("16px"), pad("20px")}, baseline.VerdictRegressed},
+		{"style value changes beside a missing line", []baseline.Line{{Class: baseline.ClassMissing, Element: "btn", Context: "default@800"}, pad("12px")}, []baseline.Line{pad("16px")}, baseline.VerdictRegressed},
 		{"box value is not recorded", []baseline.Line{box("")}, []baseline.Line{box("")}, baseline.VerdictStalled},
 	}
 	for _, tt := range tests {
