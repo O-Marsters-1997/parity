@@ -3,6 +3,7 @@ package check
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 
 	"github.com/O-Marsters-1997/parity/internal/baseline"
 )
@@ -31,7 +32,7 @@ type Counts struct {
 	ContextDiffs int `json:"context_differs"`
 }
 
-func (r *report) writeJSON(exit int) error {
+func (r *report) writeJSON(w io.Writer, exit int, j *baseline.Judgement) error {
 	rep := Report{Exit: exit, Pairs: make([]PairReport, len(r.pairs))}
 	for i, s := range r.pairs {
 		causes := s.causes()
@@ -49,10 +50,10 @@ func (r *report) writeJSON(exit int) error {
 			},
 			Causes:   described,
 			Lines:    s.baseline().Lines,
-			Baseline: s.delta,
+			Baseline: deltaOf(j, s.id),
 		}
 	}
-	enc := json.NewEncoder(r.o.Out)
+	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(rep); err != nil {
 		return fmt.Errorf("write report: %w", err)
