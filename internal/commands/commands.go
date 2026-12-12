@@ -123,6 +123,7 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 				State:    cmd.String("state"),
 				Width:    int(cmd.Int("width")),
 				Shooter:  s,
+				Measurer: m,
 			})
 			if err != nil {
 				return cli.Exit(err.Error(), code)
