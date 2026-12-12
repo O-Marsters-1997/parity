@@ -82,7 +82,6 @@ The other commands:
 |--------------------|------------------------------------------------------------------------------|
 | `parity shots`     | screenshots both sides of each pair into `design/shots`                      |
 | `parity direction` | reports which side of each pair is behind the prototype ref                  |
-| `parity tokens`    | runs `tokens_command`, writes `<prototype>/tokens.css`, prints token changes |
 | `parity map`       | drafts `[[pair.element]]` TOML from unmapped elements with matching text     |
 
 ## Configuration
