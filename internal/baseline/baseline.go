@@ -170,6 +170,9 @@ func ByRegion(before, after PairBaseline, regionOf func(Line) string) map[string
 	split := func(p PairBaseline) map[string][]Line {
 		out := map[string][]Line{}
 		for _, l := range p.Lines {
+			if l.Class == ClassNotice {
+				continue
+			}
 			r := regionOf(l)
 			out[r] = append(out[r], l)
 		}

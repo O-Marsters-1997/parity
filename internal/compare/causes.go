@@ -18,7 +18,7 @@ type Cause struct {
 	Width    int
 	Earliest string
 	Members  []int
-	Depth    int // fewest mapped ancestors among the cited elements
+	Depth    int
 }
 
 func Group(ms []Mismatch, order []string) []Cause {

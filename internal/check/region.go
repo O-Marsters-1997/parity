@@ -45,6 +45,9 @@ func (s *pairStats) regions(old *baseline.PairBaseline) []RegionReport {
 	now := s.baseline()
 	after := map[string]int{}
 	for _, l := range now.Lines {
+		if l.Class == baseline.ClassNotice {
+			continue
+		}
 		after[s.regionOf(l)]++
 	}
 	out := []RegionReport{}
