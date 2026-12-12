@@ -35,7 +35,9 @@ func (s *pairStats) added() []LineReport {
 	}
 	out := make([]LineReport, len(s.delta.AddedLines))
 	for i, l := range s.delta.AddedLines {
-		v := s.values[l]
+		key := l
+		key.Value = ""
+		v := s.values[key]
 		out[i] = LineReport{Line: l, AppValue: v[0], PrototypeValue: v[1]}
 	}
 	return out
