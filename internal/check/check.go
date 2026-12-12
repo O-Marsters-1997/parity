@@ -267,29 +267,11 @@ func (r *report) pair(ctx context.Context, pg page) error {
 			if err := r.mismatch(p, m); err != nil {
 				return err
 			}
+			r.cur.keys = append(r.cur.keys, baseline.Line{Class: baseline.ClassMismatch, Element: m.Element, Property: string(m.Property), Context: baseline.Cell{State: m.State, Width: m.Width}.String()})
 		}
-		r.cur.keys = append(r.cur.keys, baseline.Lines(baseline.Cell{State: st.Name, Width: w}, res)...)
-		for _, m := range res.Missing {
-			r.warn(true, &r.cur.missing, "missing %s %s", m, where)
-		}
-		for _, c := range res.ContextDiffs {
-			r.warn(true, &r.cur.contextDiffs, "context differs: %s %s", c, where)
-		}
-		for _, u := range res.Unserved {
-			r.warn(true, &r.cur.unserved, "unserved %s %s", u, where)
-		}
-		for _, name := range res.TagGaps {
-			r.warn(false, &r.cur.unmapped, "tag gap %s: app and prototype tags differ, so box and display were not compared", name)
-		}
-		for _, u := range res.UnmappedApp {
-			r.warn(false, &r.cur.unmapped, "unmapped app %s", u)
-		}
-		for _, u := range res.UnmappedPrototype {
-			if slices.Contains(settings.Required, u) || slices.Contains(p.Required, u) {
-				r.warn(true, &r.cur.unmapped, "unmapped required prototype %s %s", u, where)
-				continue
-			}
-			r.warn(false, &r.cur.unmapped, "unmapped prototype %s", u)
+		for _, d := range r.differences(p, baseline.Cell{State: st.Name, Width: w}, res) {
+			r.cur.keys = append(r.cur.keys, d.line)
+			r.warn(d.fails, d.count, "%s", d.text)
 		}
 		for _, k := range res.Stale {
 			staleCount[k]++
@@ -301,6 +283,46 @@ func (r *report) pair(ctx context.Context, pg page) error {
 		}
 	}
 	return nil
+}
+
+type difference struct {
+	line  baseline.Line
+	text  string
+	fails bool
+	count *int
+}
+
+func (r *report) differences(p manifest.Pair, cell baseline.Cell, res compare.Result) []difference {
+	where := fmt.Sprintf("[%s]", cell)
+	c := r.cur
+	var out []difference
+	for _, m := range res.Missing {
+		out = append(out, difference{baseline.Line{Class: baseline.ClassMissing, Element: m.Element, Context: cell.String(), Instance: m.Context, MissingUnits: m.Prototype},
+			fmt.Sprintf("missing %s %s", m, where), true, &c.missing})
+	}
+	for _, e := range res.ContextDiffs {
+		out = append(out, difference{baseline.Line{Class: baseline.ClassContext, Element: e, Context: cell.String()},
+			fmt.Sprintf("context differs: %s %s", e, where), true, &c.contextDiffs})
+	}
+	for _, u := range res.Unserved {
+		out = append(out, difference{baseline.Line{Class: baseline.ClassUnserved, Element: u, Context: cell.String()},
+			fmt.Sprintf("unserved %s %s", u, where), true, &c.unserved})
+	}
+	for _, name := range res.TagGaps {
+		out = append(out, difference{baseline.Line{Class: baseline.ClassUnmapped, Element: "tag gap " + name},
+			fmt.Sprintf("tag gap %s: app and prototype tags differ, so box and display were not compared", name), false, &c.unmapped})
+	}
+	for _, u := range res.UnmappedApp {
+		out = append(out, difference{baseline.Line{Class: baseline.ClassUnmapped, Element: "app " + u}, "unmapped app " + u, false, &c.unmapped})
+	}
+	for _, u := range res.UnmappedPrototype {
+		d := difference{baseline.Line{Class: baseline.ClassUnmapped, Element: "prototype " + u}, "unmapped prototype " + u, false, &c.unmapped}
+		if slices.Contains(r.o.Manifest.Parity.Required, u) || slices.Contains(p.Required, u) {
+			d.text, d.fails = fmt.Sprintf("unmapped required prototype %s %s", u, where), true
+		}
+		out = append(out, d)
+	}
+	return out
 }
 
 func selectors(elements []manifest.Element) (app, proto map[string]string) {
