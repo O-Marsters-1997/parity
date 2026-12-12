@@ -25,6 +25,9 @@ inputs:
     description: Baseline file, relative to working-directory.
     required: false
     default: design/parity/baseline.json
+  pair:
+    description: Check only this pair id. Defaults to every pair in the manifest.
+    required: false
   working-directory:
     description: Directory holding design/manifest.toml.
     required: false
@@ -120,17 +123,20 @@ runs:
       env:
         APP_URL: ${{ inputs.app-url }}
         BASELINE: ${{ inputs.baseline }}
+        PAIR: ${{ inputs.pair }}
       run: |
         out="$RUNNER_TEMP/parity-out"
         mkdir -p "$out"
+        only=()
+        if [ -n "$PAIR" ]; then only=(--pair "$PAIR"); fi
         set +e
-        parity check --browser docker --app-url "$APP_URL" --baseline "$BASELINE" \
+        parity check --browser docker --app-url "$APP_URL" --baseline "$BASELINE" "${only[@]}" \
           --fail-on-regression --json --write-baseline "$out/baseline.json" \
           > "$out/report.json" 2> "$out/stderr.log"
         code=$?
         echo "exit=$code" >> "$GITHUB_OUTPUT"
         if [ "$code" -ne 0 ]; then
-          parity shots --browser docker --app-url "$APP_URL" || true
+          parity shots --browser docker --app-url "$APP_URL" "${only[@]}" || true
         fi
         exit 0
 
