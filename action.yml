@@ -1,0 +1,199 @@
+name: parity
+description: Gate an app against its HTML prototype with parity in a pinned browser container.
+
+inputs:
+  prototype-repo:
+    description: GitHub repo holding the prototype, as owner/name.
+    required: true
+  prototype-token:
+    description: Token to read the prototype repo. Needed only when it is private.
+    required: false
+  start:
+    description: Command that starts the app. Run in the background and killed when the action ends.
+    required: true
+  app-url:
+    description: URL the started app serves.
+    required: true
+  wait-on:
+    description: URL to poll until it answers. Defaults to app-url.
+    required: false
+  baseline:
+    description: Baseline file, relative to working-directory.
+    required: false
+    default: design/parity/baseline.json
+  working-directory:
+    description: Directory holding design/manifest.toml.
+    required: false
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Install parity
+      id: binary
+      shell: bash
+      env:
+        ACTION_REF: ${{ github.action_ref }}
+      run: |
+        arch=$(uname -m); [ "$arch" = x86_64 ] && arch=amd64; [ "$arch" = aarch64 ] && arch=arm64
+        mkdir -p "$RUNNER_TEMP/parity-bin"
+        curl -fsSL "https://github.com/O-Marsters-1997/parity/releases/download/${ACTION_REF}/parity_${ACTION_REF#v}_linux_${arch}.tar.gz" \
+          | tar -xz -C "$RUNNER_TEMP/parity-bin" parity
+        echo "$RUNNER_TEMP/parity-bin" >> "$GITHUB_PATH"
+
+    - name: Read the prototype pin
+      id: pin
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        WORKDIR: ${{ inputs.working-directory }}
+      run: |
+        setting() {
+          awk -v key="$1" -v def="$2" '
+            /^\[/ { in_parity = ($0 == "[parity]") }
+            in_parity && $1 == key && $2 == "=" { gsub(/"/, "", $3); print $3; found = 1; exit }
+            END { if (!found) print def }' design/manifest.toml
+        }
+        proto=$(setting prototype design/prototype)
+        ref=$(setting ref design/prototype-ref)
+        echo "sha=$(tr -d '[:space:]' < "$ref")" >> "$GITHUB_OUTPUT"
+        echo "path=${WORKDIR%/}/$proto" >> "$GITHUB_OUTPUT"
+
+    - name: Check out the prototype
+      id: prototype
+      uses: actions/checkout@v4
+      with:
+        repository: ${{ inputs.prototype-repo }}
+        token: ${{ inputs.prototype-token || github.token }}
+        ref: ${{ steps.pin.outputs.sha }}
+        path: ${{ steps.pin.outputs.path }}
+
+    - name: Check Docker
+      id: docker
+      shell: bash
+      run: docker info > /dev/null
+
+    - name: Start the app
+      id: start
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        START: ${{ inputs.start }}
+      run: |
+        nohup bash -c "$START" > "$RUNNER_TEMP/parity-server.log" 2>&1 &
+        echo "pid=$!" >> "$GITHUB_OUTPUT"
+
+    - name: Wait for the app
+      id: wait
+      shell: bash
+      env:
+        WAIT_ON: ${{ inputs.wait-on || inputs.app-url }}
+        PID: ${{ steps.start.outputs.pid }}
+      run: |
+        for _ in $(seq 120); do
+          curl -fs -o /dev/null "$WAIT_ON" && exit 0
+          kill -0 "$PID" 2> /dev/null || { echo "the start command exited"; exit 1; }
+          sleep 1
+        done
+        echo "no answer from $WAIT_ON after 120s"
+        exit 1
+
+    - name: Check parity
+      id: check
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        APP_URL: ${{ inputs.app-url }}
+        BASELINE: ${{ inputs.baseline }}
+      run: |
+        out="$RUNNER_TEMP/parity-out"
+        mkdir -p "$out"
+        set +e
+        parity check --browser docker --app-url "$APP_URL" --baseline "$BASELINE" \
+          --fail-on-regression --json --write-baseline "$out/baseline.json" \
+          > "$out/report.json" 2> "$out/stderr.log"
+        code=$?
+        echo "exit=$code" >> "$GITHUB_OUTPUT"
+        if [ "$code" -ne 0 ]; then
+          parity shots --browser docker --app-url "$APP_URL" || true
+        fi
+        exit 0
+
+    - name: Upload baselines
+      if: always() && steps.check.outcome == 'success'
+      uses: actions/upload-artifact@v4
+      with:
+        name: parity-baselines
+        path: ${{ runner.temp }}/parity-out/baseline.json
+        if-no-files-found: ignore
+
+    - name: Upload report
+      if: always() && steps.check.outcome == 'success'
+      uses: actions/upload-artifact@v4
+      with:
+        name: parity-report
+        path: ${{ runner.temp }}/parity-out/report.json
+        if-no-files-found: ignore
+
+    - name: Upload shots
+      if: always() && steps.check.outcome == 'success' && steps.check.outputs.exit != '0'
+      uses: actions/upload-artifact@v4
+      with:
+        name: parity-shots
+        path: ${{ inputs.working-directory }}/design/shots
+        if-no-files-found: ignore
+
+    - name: Stop the app
+      if: always() && steps.start.outputs.pid != ''
+      shell: bash
+      env:
+        PID: ${{ steps.start.outputs.pid }}
+      run: kill -- "-$PID" 2> /dev/null || kill "$PID" 2> /dev/null || true
+
+    - name: Report
+      if: always()
+      shell: bash
+      env:
+        OUTCOMES: ${{ steps.binary.outcome }} ${{ steps.pin.outcome }} ${{ steps.prototype.outcome }} ${{ steps.docker.outcome }} ${{ steps.start.outcome }} ${{ steps.wait.outcome }} ${{ steps.check.outcome }}
+        EXIT: ${{ steps.check.outputs.exit }}
+        START: ${{ inputs.start }}
+        APP_URL: ${{ inputs.app-url }}
+        BASELINE: ${{ inputs.baseline }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        RUN_ID: ${{ github.run_id }}
+      run: |
+        out="$RUNNER_TEMP/parity-out"
+        read -r binary pin prototype docker start wait check <<< "$OUTCOMES"
+        reason=""; pairs=""; hint=""; tail=""
+        if [ "$binary" = failure ]; then
+          reason=setup/binary; hint="the release binary for this action tag could not be downloaded"
+        elif [ "$pin" = failure ] || [ "$prototype" = failure ]; then
+          reason=setup/prototype-checkout; hint="check prototype-repo, prototype-token and that design/prototype-ref names a pushed commit"
+        elif [ "$docker" = failure ]; then
+          reason=setup/docker; hint="the runner has no working Docker daemon"
+        elif [ "$start" = failure ] || [ "$wait" = failure ]; then
+          reason=setup/start; [ "$wait" = failure ] && reason=setup/wait
+          hint="the app did not come up; see the server log below"
+          tail=$(tail -n 40 "$RUNNER_TEMP/parity-server.log" 2> /dev/null)
+        elif [ "$check" = success ] && [ "${EXIT:-0}" != 0 ]; then
+          reason=$(jq -r '[.pairs[] | select(.reason)] | group_by(.reason) | map("\(.[0].reason) \(map(.id) | join(" "))") | join("; ")' "$out/report.json" 2> /dev/null)
+          pairs=$(jq -r '[.pairs[] | select(.reason) | .id][0] // empty' "$out/report.json" 2> /dev/null)
+          if [ -z "$reason" ]; then
+            reason=setup/docker; hint="parity exited ${EXIT} before measuring"
+            tail=$(tail -n 40 "$out/stderr.log" 2> /dev/null)
+          fi
+        elif [ "$check" != success ]; then
+          reason=setup/check; hint="the check step did not run"
+        fi
+        if [ -n "$reason" ]; then
+          {
+            if [ -n "$hint" ]; then echo "hint: $hint"; fi
+            if [ -n "$tail" ]; then echo "server log tail:"; echo "$tail"; fi
+            if [ -f "$out/report.json" ]; then
+              jq -r '.pairs[] | "\(.id): \(.baseline.verdict // "no baseline") \(.reason // "pass")"' "$out/report.json" 2> /dev/null
+            fi
+            echo "parity: $reason | run $RUN_ID | next: /design-sync ci $RUN_URL"
+            echo "repro: $START & parity check --browser docker --app-url $APP_URL --pair ${pairs:-<pair>} --baseline $BASELINE"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${EXIT:-2}"
+        fi
