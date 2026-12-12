@@ -8,6 +8,10 @@ inputs:
   prototype-token:
     description: Token to read the prototype repo. Needed only when it is private.
     required: false
+  prototype-path:
+    description: Directory inside prototype-repo that holds the prototype.
+    required: false
+    default: .
   start:
     description: Command that starts the app. Run in the background and killed when the action ends.
     required: true
@@ -64,7 +68,20 @@ runs:
         repository: ${{ inputs.prototype-repo }}
         token: ${{ inputs.prototype-token || github.token }}
         ref: ${{ steps.pin.outputs.sha }}
-        path: ${{ steps.pin.outputs.path }}
+        path: .parity-prototype
+
+    - name: Link the prototype
+      id: link
+      shell: bash
+      env:
+        PROTO: ${{ steps.pin.outputs.path }}
+        SUBDIR: ${{ inputs.prototype-path }}
+      run: |
+        src="$GITHUB_WORKSPACE/.parity-prototype/${SUBDIR#./}"
+        test -d "$src" || { echo "prototype-path $SUBDIR is not a directory in the prototype repo"; exit 1; }
+        rm -rf "$PROTO"
+        mkdir -p "$(dirname "$PROTO")"
+        ln -s "$src" "$PROTO"
 
     - name: Check Docker
       id: docker
@@ -152,7 +169,7 @@ runs:
       if: always()
       shell: bash
       env:
-        OUTCOMES: ${{ steps.binary.outcome }} ${{ steps.pin.outcome }} ${{ steps.prototype.outcome }} ${{ steps.docker.outcome }} ${{ steps.start.outcome }} ${{ steps.wait.outcome }} ${{ steps.check.outcome }}
+        OUTCOMES: ${{ steps.binary.outcome }} ${{ steps.pin.outcome }} ${{ steps.prototype.outcome }} ${{ steps.link.outcome }} ${{ steps.docker.outcome }} ${{ steps.start.outcome }} ${{ steps.wait.outcome }} ${{ steps.check.outcome }}
         EXIT: ${{ steps.check.outputs.exit }}
         START: ${{ inputs.start }}
         APP_URL: ${{ inputs.app-url }}
@@ -161,12 +178,12 @@ runs:
         RUN_ID: ${{ github.run_id }}
       run: |
         out="$RUNNER_TEMP/parity-out"
-        read -r binary pin prototype docker start wait check <<< "$OUTCOMES"
+        read -r binary pin prototype link docker start wait check <<< "$OUTCOMES"
         reason=""; pairs=""; hint=""; tail=""
         if [ "$binary" = failure ]; then
           reason=setup/binary; hint="the release binary for this action tag could not be downloaded"
-        elif [ "$pin" = failure ] || [ "$prototype" = failure ]; then
-          reason=setup/prototype-checkout; hint="check prototype-repo, prototype-token and that design/prototype-ref names a pushed commit"
+        elif [ "$pin" = failure ] || [ "$prototype" = failure ] || [ "$link" = failure ]; then
+          reason=setup/prototype-checkout; hint="check prototype-repo, prototype-token, prototype-path and that design/prototype-ref names a pushed commit"
         elif [ "$docker" = failure ]; then
           reason=setup/docker; hint="the runner has no working Docker daemon"
         elif [ "$start" = failure ] || [ "$wait" = failure ]; then

@@ -157,6 +157,7 @@ jobs:
         with:
           prototype-repo: your-org/your-designs
           prototype-token: ${{ secrets.PROTOTYPE_TOKEN }}   # only if the repo is private
+          prototype-path: my-app                            # only if the prototype is a folder of that repo
           start: just parity-serve
           app-url: http://127.0.0.1:7790
           wait-on: http://127.0.0.1:7790/api/health         # defaults to app-url
@@ -191,7 +192,7 @@ gh run download <id> -n parity-baselines -D design/parity
 
 **Rebaseline.** Every run uploads a fresh baseline as `parity-baselines`. Accept it with the same `gh run download <id> -n parity-baselines -D design/parity`, or write one locally with `--browser docker`. A PR that moves `prototype-ref` rebaselines in that PR.
 
-Inputs: `prototype-repo`, `start` and `app-url` are required. `prototype-token`, `wait-on`, `baseline` (default `design/parity/baseline.json`) and `working-directory` (default `.`) are optional.
+Inputs: `prototype-repo`, `start` and `app-url` are required. `prototype-token`, `prototype-path` (default `.`, the folder of `prototype-repo` that holds the prototype), `wait-on`, `baseline` (default `design/parity/baseline.json`) and `working-directory` (default `.`) are optional.
 
 ## Configuration
 
