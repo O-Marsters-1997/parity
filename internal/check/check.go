@@ -235,6 +235,7 @@ type pairStats struct {
 	order                                                              []string
 	found                                                              []compare.Mismatch
 	keys                                                               []baseline.Line
+	values                                                             map[baseline.Line][2]string
 	failed                                                             bool
 	delta                                                              *baseline.Delta
 	noBaseline                                                         bool
@@ -242,7 +243,7 @@ type pairStats struct {
 
 func (r *report) pair(ctx context.Context, pg page) error {
 	p := pg.pair
-	r.cur = &pairStats{id: p.ID, elements: map[string]int{}, props: map[string]int{}}
+	r.cur = &pairStats{id: p.ID, elements: map[string]int{}, props: map[string]int{}, values: map[baseline.Line][2]string{}}
 	for _, e := range p.Elements {
 		r.cur.order = append(r.cur.order, e.Name)
 	}
@@ -273,6 +274,10 @@ func (r *report) pair(ctx context.Context, pg page) error {
 		for _, m := range res.Mismatches {
 			if err := r.mismatch(p, m); err != nil {
 				return err
+			}
+			k := baseline.Line{Class: baseline.ClassMismatch, Element: m.Element, Property: string(m.Property), Context: baseline.Cell{State: m.State, Width: m.Width}.String()}
+			if _, ok := r.cur.values[k]; !ok {
+				r.cur.values[k] = [2]string{m.App, m.Prototype}
 			}
 		}
 		r.cur.keys = append(r.cur.keys, baseline.Lines(baseline.Cell{State: st.Name, Width: w}, res)...)

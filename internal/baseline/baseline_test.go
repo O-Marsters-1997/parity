@@ -44,6 +44,9 @@ func TestJudge(t *testing.T) {
 			if d.Verdict != tt.want || d.Converted != tt.converted {
 				t.Errorf("Judge = %s (%s), want %s with %d converted", d.Verdict, d, tt.want, tt.converted)
 			}
+			if len(d.AddedLines) != d.Added || len(d.ResolvedLines) != d.Resolved {
+				t.Errorf("Judge lists %d added and %d resolved lines, counts say %d and %d", len(d.AddedLines), len(d.ResolvedLines), d.Added, d.Resolved)
+			}
 		})
 	}
 }
@@ -69,6 +72,22 @@ func TestJudge_missingUnits(t *testing.T) {
 		d := judgePair([]baseline.Line{bare}, []baseline.Line{wide("width")}, false)
 		if d.Converted != 1 {
 			t.Errorf("Judge converted = %d, want 1", d.Converted)
+		}
+	})
+	t.Run("a converted missing line is neither added nor resolved", func(t *testing.T) {
+		bare := baseline.Line{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800"}
+		d := judgePair([]baseline.Line{bare}, []baseline.Line{wide("width"), wide("height")}, false)
+		if diff := cmp.Diff([]baseline.Line{wide("height")}, d.AddedLines); diff != "" {
+			t.Errorf("AddedLines (-want +got):\n%s", diff)
+		}
+		if len(d.ResolvedLines) != 0 || d.Resolved != 0 {
+			t.Errorf("ResolvedLines = %v, want none", d.ResolvedLines)
+		}
+	})
+	t.Run("a resolved missing line lists its units", func(t *testing.T) {
+		d := judgePair([]baseline.Line{glyph}, nil, true)
+		if len(d.ResolvedLines) != 8 || d.Resolved != 8 {
+			t.Errorf("ResolvedLines = %d, Resolved = %d, want 8", len(d.ResolvedLines), d.Resolved)
 		}
 	})
 	t.Run("newly measured mismatches are progress", func(t *testing.T) {

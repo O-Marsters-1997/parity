@@ -47,6 +47,31 @@ func TestRun_json(t *testing.T) {
 	}
 }
 
+func TestRun_jsonAddedLines(t *testing.T) {
+	run := homePairRunner(t)
+	clean := filepath.Join(t.TempDir(), "clean.json")
+	if _, err := run(button("30px", "20px"), check.Options{WriteBaseline: clean}); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if _, err := run(button("40px", "20px"), check.Options{JSON: true, Baseline: clean, Out: &out}); err != nil {
+		t.Fatal(err)
+	}
+	var got check.Report
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("decode %q: %v", out.String(), err)
+	}
+	want := []check.LineReport{{
+		Line:           baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800"},
+		AppValue:       "40px",
+		PrototypeValue: "30px",
+	}}
+	if diff := cmp.Diff(want, got.Pairs[0].Added); diff != "" {
+		t.Errorf("Run JSON added (-want +got):\n%s", diff)
+	}
+}
+
 func TestRun_contextDiffCounts(t *testing.T) {
 	run := homePairRunner(t)
 	inRail := button("30px", "20px")
