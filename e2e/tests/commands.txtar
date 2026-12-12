@@ -2,7 +2,7 @@ exec parity --help
 stdout '^   check '
 stdout '^   shots '
 stdout '^   direction '
-stdout '^   tokens '
+! stdout '^   tokens '
 stdout '^   map '
 
 exec parity --version

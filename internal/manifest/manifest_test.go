@@ -41,6 +41,12 @@ element = "rail"
 	}
 }
 
+func TestLoad_ignoresRemovedTokensCommand(t *testing.T) {
+	if _, err := manifest.Load(write(t, "[parity]\ntokens_command = \"echo hi\"\n")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestLoad_errors(t *testing.T) {
 	tests := []struct {
 		name, body, want string

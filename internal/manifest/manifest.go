@@ -18,13 +18,12 @@ type Manifest struct {
 }
 
 type Settings struct {
-	Prototype     string    `toml:"prototype"`      // default "design/prototype"
-	Ref           string    `toml:"ref"`            // default "design/prototype-ref"
-	AppURL        string    `toml:"app_url"`        // "http://…" or "file:<path holding the URL>"
-	Widths        []int     `toml:"widths"`         // default [1440, 390]
-	TokensCommand string    `toml:"tokens_command"` // prints :root custom properties
-	Required      []string  `toml:"required"`       // prototype class selectors (".btn") that fail check when unmapped
-	Elements      []Element `toml:"element"`        // applied to every pair whose prototype page matches
+	Prototype string    `toml:"prototype"` // default "design/prototype"
+	Ref       string    `toml:"ref"`       // default "design/prototype-ref"
+	AppURL    string    `toml:"app_url"`   // "http://…" or "file:<path holding the URL>"
+	Widths    []int     `toml:"widths"`    // default [1440, 390]
+	Required  []string  `toml:"required"`  // prototype class selectors (".btn") that fail check when unmapped
+	Elements  []Element `toml:"element"`   // applied to every pair whose prototype page matches
 }
 
 type Pair struct {

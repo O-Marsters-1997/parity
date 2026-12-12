@@ -3,6 +3,7 @@ package check
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 
 	"github.com/O-Marsters-1997/parity/internal/baseline"
 )
@@ -29,12 +30,12 @@ type LineReport struct {
 	PrototypeValue string `json:"prototype_value,omitempty"`
 }
 
-func (s *pairStats) added() []LineReport {
-	if s.delta == nil {
+func (s *pairStats) added(d *baseline.Delta) []LineReport {
+	if d == nil {
 		return nil
 	}
-	out := make([]LineReport, len(s.delta.AddedLines))
-	for i, l := range s.delta.AddedLines {
+	out := make([]LineReport, len(d.AddedLines))
+	for i, l := range d.AddedLines {
 		key := l
 		key.Value = ""
 		v := s.values[key]
@@ -53,7 +54,7 @@ type Counts struct {
 	ContextDiffs int `json:"context_differs"`
 }
 
-func (r *report) writeJSON(exit int) error {
+func (r *report) writeJSON(w io.Writer, exit int, j *baseline.Judgement) error {
 	rep := Report{Exit: exit, Pairs: make([]PairReport, len(r.pairs))}
 	for i, s := range r.pairs {
 		causes := s.causes()
@@ -61,9 +62,13 @@ func (r *report) writeJSON(exit int) error {
 		for j, c := range causes {
 			described[j] = describe(c)
 		}
+		delta := deltaOf(j, s.id)
 		var reason baseline.Reason
 		if s.failed {
-			reason = baseline.Classify(s.data, s.unserved, s.noBaseline, s.delta, r.protoDrift, r.envDrift)
+			noBaseline := j != nil && j.NoBaseline[s.id]
+			protoDrift := j != nil && j.PrototypeDrift != nil
+			envDrift := j != nil && j.EnvDrift != nil
+			reason = baseline.Classify(s.data, s.unserved, noBaseline, delta, protoDrift, envDrift)
 		}
 		rep.Pairs[i] = PairReport{
 			ID:     s.id,
@@ -75,12 +80,12 @@ func (r *report) writeJSON(exit int) error {
 			},
 			Causes:   described,
 			Lines:    s.baseline().Lines,
-			Baseline: s.delta,
-			Added:    s.added(),
+			Baseline: delta,
+			Added:    s.added(delta),
 			Reason:   reason,
 		}
 	}
-	enc := json.NewEncoder(r.o.Out)
+	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(rep); err != nil {
 		return fmt.Errorf("write report: %w", err)

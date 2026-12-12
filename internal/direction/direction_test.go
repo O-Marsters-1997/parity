@@ -62,7 +62,7 @@ func testManifest() manifest.Manifest {
 		Parity: manifest.Settings{Prototype: "proto", Ref: "ref"},
 		Pairs: []manifest.Pair{{
 			ID: "card", Prototype: "card.html?x=1",
-			Elements: []manifest.Element{{Name: "c", App: "card", Prototype: "card"}},
+			Elements: []manifest.Element{{Name: "c", App: `[data-component="card"]`, Prototype: ".card"}},
 		}},
 	}
 }
@@ -101,6 +101,20 @@ func TestPairs(t *testing.T) {
 				t.Errorf("Pairs = %+v, want status %s app %v prototype %v", got, tt.want, tt.wantApp, tt.wantPrototype)
 			}
 		})
+	}
+}
+
+func TestPairsVariantElement(t *testing.T) {
+	r := setup(t)
+	write(t, filepath.Join(r.proto, "style.css"), ".card {\n}\n.card.big {\n}\n")
+	m := testManifest()
+	m.Pairs[0].Elements = []manifest.Element{{Name: "big", App: `[data-component="card"]`, Prototype: ".card.big", Class: "card"}}
+	got, err := direction.Pairs(context.Background(), r.root, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"style.css"}; !slices.Equal(got[0].PrototypeFiles, want) {
+		t.Errorf("PrototypeFiles = %v, want %v", got[0].PrototypeFiles, want)
 	}
 }
 

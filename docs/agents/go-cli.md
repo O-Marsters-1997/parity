@@ -5,7 +5,7 @@ Built on urfave/cli v3. `cmd/<bin>/main.go` stays thin: it wires flags, logging 
 Add commands under `internal/commands`.
 
 The command names and flags are a contract: command-center's `justfile` and the `design-sync`
-skills call `parity check|shots|direction|tokens`. `e2e/tests/commands.txtar` pins them.
+skills call `parity check|shots|direction`. `e2e/tests/commands.txtar` pins them.
 
 ## Version
 
