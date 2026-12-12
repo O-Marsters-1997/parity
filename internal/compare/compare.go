@@ -35,7 +35,7 @@ type Node struct {
 	Found bool
 	Tag   string // lower-case tag name; mapped elements of different tags skip box and display
 	Props map[Property]string
-	Text  string // trimmed textContent
+	Text  string
 
 	Context string
 	Rel     *Offset // nil without a mapped ancestor
@@ -184,12 +184,15 @@ func pairByPosition(a, b []Node) (pairs [][2]Node, extraA, extraB []Node) {
 		pairs = append(pairs, [2]Node{a[i], b[j]})
 		usedA[i], usedB[j] = true, true
 	}
+	occurrences := func(ns []Node, text string) int {
+		return len(slices.DeleteFunc(slices.Clone(ns), func(n Node) bool { return n.Text != text }))
+	}
 	for i := range a {
-		if a[i].Text == "" {
+		if a[i].Text == "" || occurrences(a, a[i].Text) != 1 {
 			continue
 		}
 		for j := range b {
-			if !usedB[j] && b[j].Text == a[i].Text {
+			if b[j].Text == a[i].Text && occurrences(b, a[i].Text) == 1 {
 				take(i, j)
 				break
 			}
