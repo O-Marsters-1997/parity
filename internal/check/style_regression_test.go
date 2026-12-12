@@ -95,16 +95,25 @@ func TestRun_gateJudgesRealStyleChanges(t *testing.T) {
 
 	t.Run("no change, a text-only change and a revert add nothing", func(t *testing.T) {
 		base := baselineAt(t, "12px")
-		for _, tt := range []struct{ name, padding, text string }{
-			{"re-run", "12px", styleText},
-			{"text only", "12px", "Save changes now"},
-			{"revert", "12px", styleText},
-		} {
-			set(tt.padding, tt.text)
+		addsNothing := func(t *testing.T) {
+			t.Helper()
 			code, out := gate(t, base)
 			if code != check.ExitPass || strings.Contains(out, "home: regressed:") || !strings.Contains(out, "added 0, resolved 0") {
-				t.Errorf("%s: Run = %d, want %d and a verdict adding nothing in\n%s", tt.name, code, check.ExitPass, out)
+				t.Errorf("Run = %d, want %d and a verdict adding nothing in\n%s", code, check.ExitPass, out)
 			}
 		}
+		t.Run("re-run", addsNothing)
+		t.Run("text only", func(t *testing.T) {
+			set("12px", "Save changes now")
+			addsNothing(t)
+		})
+		t.Run("change then revert", func(t *testing.T) {
+			set("14px", styleText)
+			if code, out := gate(t, base); code != check.ExitMismatch || !strings.Contains(out, "home: regressed:") {
+				t.Fatalf("changed: Run = %d, want %d and a regressed verdict in\n%s", code, check.ExitMismatch, out)
+			}
+			set("12px", styleText)
+			addsNothing(t)
+		})
 	})
 }
