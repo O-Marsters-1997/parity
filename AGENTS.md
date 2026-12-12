@@ -8,7 +8,8 @@ difference. What it is for: [README § What it is for](README.md#what-it-is-for)
 
 The CLI measures and the `/design-sync` skill decides ([ADR 0001](docs/adr/0001-deterministic-cli-judgment-in-skill.md)).
 
-- No model calls, no API keys, no network beyond pinging `app_url`. Same inputs, same output.
+- No model calls, no API keys, no network beyond `app_url` and the pinned browser container
+  ([ADR 0002](docs/adr/0002-pinned-browser-container.md)). Same inputs, same output.
 - Never edit app source. Write only baselines, screenshots and the prototype's `tokens.css`.
 - Add a command or flag only for a mechanical step the skill or CI repeats by hand. Judgment
   stays in the skill.
