@@ -3,18 +3,34 @@ set -u
 command -v jq >/dev/null || { echo "Blocked: jq is required by this guard." >&2; exit 2; }
 input=$(cat)
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
-dir=$(jq -r '.cwd // empty' <<<"$input")
 printf '%s' "$cmd" | grep -Eq '(^|[[:space:];&|])git ([^;&|]* )?push([[:space:];&|]|$)' || exit 0
-target=$(printf '%s' "$cmd" | sed -nE 's/.*git[[:space:]]+-C[[:space:]]+"?([^"[:space:];&|]+)"?[^;&|]*push.*/\1/p')
-[ -n "$target" ] || target=$(printf '%s' "$cmd" | sed -nE 's/^[[:space:]]*cd[[:space:]]+"?([^"[:space:];&|]+)"?[[:space:]]*(&&|;).*/\1/p')
-case $target in
-  '') ;;
-  /*) dir=$target ;;
-  *) dir=${dir:-.}/$target ;;
-esac
-branch=$(git -C "${dir:-.}" branch --show-current 2>/dev/null)
-if printf '%s' "$cmd" | grep -Eq '[[:space:]:/+'"'"'"](main|master)(['"'"'"[:space:];&|]|$)' ||
-  [ "$branch" = main ] || [ "$branch" = master ]; then
-  echo "Blocked: push to main. Push a branch and open a pull request." >&2
+block() { echo "Blocked: push to main. Name a feature branch and open a pull request." >&2; exit 2; }
+
+args=$(printf '%s' "$cmd" | sed -nE 's/.*[[:space:]]push([[:space:]]+([^;&|]*))?([;&|].*)?$/\2/p')
+
+set -f
+pos=()
+for a in $args; do
+  case $a in
+    --all|--mirror) block ;;
+    -*) ;;
+    *) pos+=("$a") ;;
+  esac
+done
+set +f
+
+implicit=0
+[ "${#pos[@]}" -le 1 ] && implicit=1
+for r in "${pos[@]:1}"; do
+  r=${r//[\"\']/}
+  dst=${r#+}
+  dst=${dst##*:}
+  dst=${dst#refs/heads/}
+  case $dst in main|master) block ;; esac
+  [ "$dst" = HEAD ] && implicit=1
+done
+
+if [ "$implicit" -eq 1 ]; then
+  echo "Blocked: name the branch. Use: git -C <worktree> push origin <branch>. Never a bare push or HEAD." >&2
   exit 2
 fi
