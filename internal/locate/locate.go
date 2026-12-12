@@ -20,10 +20,18 @@ type Location struct {
 	Line int
 }
 
+func Component(selector string) (string, bool) {
+	sub := componentRE.FindStringSubmatch(selector)
+	if sub == nil {
+		return "", false
+	}
+	return sub[1], true
+}
+
 func Element(root, protoDir string, e manifest.Element) (app, proto []Location, err error) {
 	if component := e.App; component != "" {
-		if sub := componentRE.FindStringSubmatch(component); sub != nil {
-			component = sub[1]
+		if name, ok := Component(component); ok {
+			component = name
 		}
 		if app, err = App(root, component); err != nil {
 			return nil, nil, err

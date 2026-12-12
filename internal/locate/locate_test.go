@@ -67,6 +67,26 @@ func lines(t *testing.T, locs []locate.Location, root string) []string {
 	return out
 }
 
+func TestComponent(t *testing.T) {
+	tests := []struct {
+		selector string
+		want     string
+		ok       bool
+	}{
+		{`[data-component="card"]`, "card", true},
+		{`.card`, "", false},
+		{``, "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.selector, func(t *testing.T) {
+			got, ok := locate.Component(tt.selector)
+			if got != tt.want || ok != tt.ok {
+				t.Errorf("Component(%q) = %q, %v, want %q, %v", tt.selector, got, ok, tt.want, tt.ok)
+			}
+		})
+	}
+}
+
 func TestMissingRoot(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "nope")
 	if _, err := locate.App(missing, "x"); err == nil {
