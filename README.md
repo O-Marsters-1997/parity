@@ -112,7 +112,7 @@ parity: regressed session; no_baseline settings | run 123 | next: /design-sync c
 repro: just parity-serve & parity check --browser docker --app-url http://127.0.0.1:7790 --pair session --baseline design/parity/baseline.json
 ```
 
-A failure before the check prints `setup/<step>` instead, with a hint and the server log tail. The steps are `binary`, `prototype-checkout`, `docker`, `start` and `wait`.
+A failure before the check prints `setup/<step>` instead, with a hint and the server log tail. The steps are `binary`, `prototype-checkout`, `docker`, `start` and `wait`. `setup/check` means `parity` exited before measuring, with its stderr tail.
 
 ```yaml
 name: parity

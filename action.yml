@@ -49,10 +49,8 @@ runs:
         WORKDIR: ${{ inputs.working-directory }}
       run: |
         setting() {
-          awk -v key="$1" -v def="$2" '
-            /^\[/ { in_parity = ($0 == "[parity]") }
-            in_parity && $1 == key && $2 == "=" { gsub(/"/, "", $3); print $3; found = 1; exit }
-            END { if (!found) print def }' design/manifest.toml
+          v=$(sed -n "/^\[parity\]/,/^\[[^]]*\]/ s/^$1[[:space:]]*=[[:space:]]*[\"']\([^\"']*\)[\"'].*/\1/p" design/manifest.toml | head -n1)
+          echo "${v:-$2}"
         }
         proto=$(setting prototype design/prototype)
         ref=$(setting ref design/prototype-ref)
@@ -80,7 +78,7 @@ runs:
       env:
         START: ${{ inputs.start }}
       run: |
-        nohup bash -c "$START" > "$RUNNER_TEMP/parity-server.log" 2>&1 &
+        setsid nohup bash -c "$START" > "$RUNNER_TEMP/parity-server.log" 2>&1 &
         echo "pid=$!" >> "$GITHUB_OUTPUT"
 
     - name: Wait for the app
@@ -179,7 +177,7 @@ runs:
           reason=$(jq -r '[.pairs[] | select(.reason)] | group_by(.reason) | map("\(.[0].reason) \(map(.id) | join(" "))") | join("; ")' "$out/report.json" 2> /dev/null)
           pairs=$(jq -r '[.pairs[] | select(.reason) | .id][0] // empty' "$out/report.json" 2> /dev/null)
           if [ -z "$reason" ]; then
-            reason=setup/docker; hint="parity exited ${EXIT} before measuring"
+            reason=setup/check; hint="parity exited ${EXIT} before measuring"
             tail=$(tail -n 40 "$out/stderr.log" 2> /dev/null)
           fi
         elif [ "$check" != success ]; then
