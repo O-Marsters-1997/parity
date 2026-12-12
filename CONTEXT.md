@@ -19,4 +19,6 @@ Glossary of the terms this project uses. Add an entry when a word acquires a spe
 | cause | A group of mismatch lines traced to one root difference, so one fix clears them all. |
 | baseline | A JSON file of a run's lines and causes, written by `--write-baseline`. |
 | verdict | A pair's result against a baseline: `pass`, `progress`, `stalled` or `regressed` (a line was added). It sets the exit code only under `--fail-on-regression`. |
+| reason | Why one pair failed, in `--json`: `regressed`, `prototype_moved`, `environment_differs`, `no_baseline`, `data_mismatch` or `unserved`. The CI action routes on it. |
+| environment stamp | The `env` a baseline records (`native:<os>/<chromium version>` or `docker:<driver version>`). A baseline whose stamp differs from the run's gives `environment_differs`. |
 | direction | Which side of a pair changed since the last recorded sync: `in-sync`, `app-behind`, `prototype-behind` or `both`. |

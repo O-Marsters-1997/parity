@@ -103,6 +103,88 @@ The other commands:
 | `parity tokens`    | runs `tokens_command`, writes `<prototype>/tokens.css`, prints token changes |
 | `parity map`       | drafts `[[pair.element]]` TOML from unmapped elements with matching text     |
 
+## Use in CI
+
+The action `O-Marsters-1997/parity` runs `parity check` in the pinned browser container (ADR 0002) and fails the job only when the app drifts further from the prototype. It downloads the release binary of the tag you pin, checks out the prototype repo at the SHA in `design/prototype-ref`, starts your app, and uploads `parity-baselines`, `parity-report` and, on failure, `parity-shots`. The last lines of the log, and the step summary, hold one routing block:
+
+```text
+parity: regressed session; no_baseline settings | run 123 | next: /design-sync ci <run-url>
+repro: just parity-serve & parity check --browser docker --app-url http://127.0.0.1:7790 --pair session --baseline design/parity/baseline.json
+```
+
+A failure before the check prints `setup/<step>` instead, with a hint and the server log tail. The steps are `binary`, `prototype-checkout`, `docker`, `start` and `wait`. `setup/check` means `parity` exited before measuring, with its stderr tail.
+
+```yaml
+name: parity
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      parity: ${{ github.event_name == 'push' || steps.filter.outputs.parity == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            parity:
+              - apps/web/**
+              - packages/ui/**
+              - design/**
+              - .github/workflows/parity.yml
+
+  parity:
+    needs: changes
+    if: needs.changes.outputs.parity == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # set up your toolchain here
+      - uses: O-Marsters-1997/parity@v0.1.0
+        with:
+          prototype-repo: your-org/your-designs
+          prototype-token: ${{ secrets.PROTOTYPE_TOKEN }}   # only if the repo is private
+          start: just parity-serve
+          app-url: http://127.0.0.1:7790
+          wait-on: http://127.0.0.1:7790/api/health         # defaults to app-url
+
+  # Always runs, so a path-filtered skip still reports. Mark this check required.
+  parity-gate:
+    if: always()
+    needs: parity
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.parity.result }}" != failure && test "${{ needs.parity.result }}" != cancelled
+```
+
+Pin an exact tag and let Dependabot move it:
+
+```yaml
+# .github/dependabot.yml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+```
+
+A bump that changes the driver version changes the environment stamp, so rebaseline in the same PR.
+
+**Bootstrap.** The first run has no baseline, so it goes red with `no_baseline`. Download its baseline and commit it, then mark `parity-gate` required:
+
+```sh
+gh run download <id> -n parity-baselines -D design/parity
+```
+
+**Rebaseline.** Every run uploads a fresh baseline as `parity-baselines`. Accept it with the same `gh run download <id> -n parity-baselines -D design/parity`, or write one locally with `--browser docker`. A PR that moves `prototype-ref` rebaselines in that PR.
+
+Inputs: `prototype-repo`, `start` and `app-url` are required. `prototype-token`, `wait-on`, `baseline` (default `design/parity/baseline.json`) and `working-directory` (default `.`) are optional.
+
 ## Configuration
 
 `parity` reads `design/manifest.toml`. `[parity]` holds the settings and the elements shared by
