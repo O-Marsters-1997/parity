@@ -23,6 +23,7 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "root", Value: ".", Usage: "repo root holding design/manifest.toml"},
 			&cli.StringFlag{Name: "pair", Usage: "check only this pair id"},
+			&cli.StringFlag{Name: "app-url", Usage: "app URL, overriding the manifest's app_url"},
 			&cli.IntFlag{Name: "width", Usage: "check only this width, in px"},
 			&cli.BoolFlag{Name: "summary", Usage: "print each pair's counts by element and property, then its causes, instead of every line"},
 			&cli.StringFlag{Name: "write-baseline", Usage: "write this run's lines and causes to this JSON file"},
@@ -45,6 +46,7 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 				Root:             root,
 				Manifest:         mf,
 				Pair:             cmd.String("pair"),
+				AppURL:           cmd.String("app-url"),
 				Width:            int(cmd.Int("width")),
 				Measurer:         m,
 				Out:              cmd.Root().Writer,
@@ -63,6 +65,7 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "root", Value: ".", Usage: "repo root holding design/manifest.toml"},
 			&cli.StringFlag{Name: "pair", Usage: "shoot only this pair id"},
+			&cli.StringFlag{Name: "app-url", Usage: "app URL, overriding the manifest's app_url"},
 			&cli.StringFlag{Name: "state", Usage: "shoot only this state"},
 			&cli.IntFlag{Name: "width", Usage: "shoot only this width, in px"},
 		},
@@ -75,6 +78,7 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 				Root:     root,
 				Manifest: mf,
 				Pair:     cmd.String("pair"),
+				AppURL:   cmd.String("app-url"),
 				State:    cmd.String("state"),
 				Width:    int(cmd.Int("width")),
 				Shooter:  s,

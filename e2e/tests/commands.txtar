@@ -7,3 +7,9 @@ stdout '^   map '
 
 exec parity --version
 stdout 'dev \(none, unknown\)'
+
+exec parity check --help
+stdout '--app-url'
+
+exec parity shots --help
+stdout '--app-url'

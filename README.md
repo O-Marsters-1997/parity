@@ -50,6 +50,12 @@ parity check --pair session --summary
 session: 138 mismatches, 46 missing, 152 unmapped, 0 unserved, 0 data-mismatch, 0 context-differs
 ```
 
+`check` and `shots` take `--app-url <url>` (or `file:<path>`) to override the manifest's `app_url`, for CI or a local repro against another server:
+
+```sh
+parity check --app-url http://127.0.0.1:7790
+```
+
 Record a baseline, then compare later runs with it:
 
 ```sh
