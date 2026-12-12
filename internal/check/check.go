@@ -52,7 +52,7 @@ type Options struct {
 	Baseline         string
 	WriteBaseline    string
 	FailOnRegression bool
-	Repeat           int // measurements per cell; a mismatch that differs between them is unstable
+	Repeat           int
 	JSON             bool
 	Out              io.Writer
 }
@@ -166,7 +166,7 @@ func cells(p manifest.Pair, widths []int, only int) iter.Seq2[manifest.State, in
 
 func Run(ctx context.Context, o Options) (code int, err error) {
 	if o.Repeat < 0 {
-		return ExitSetup, errors.New("--repeat must be at least 1")
+		return ExitSetup, errors.New("--repeat must not be negative")
 	}
 	if o.FailOnRegression && o.Baseline == "" {
 		return ExitSetup, errors.New("--fail-on-regression needs --baseline")
@@ -322,7 +322,12 @@ func settle(results []compare.Result) (compare.Result, []compare.Mismatch) {
 	seen := map[compare.Mismatch]int{}
 	var order []compare.Mismatch
 	for _, rr := range results {
+		inRun := map[compare.Mismatch]bool{}
 		for _, m := range rr.Mismatches {
+			if inRun[m] {
+				continue
+			}
+			inRun[m] = true
 			if seen[m] == 0 {
 				order = append(order, m)
 			}

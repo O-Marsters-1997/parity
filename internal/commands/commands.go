@@ -68,6 +68,9 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 					break
 				}
 			}
+			if cmd.Int("repeat") < 1 {
+				return cli.Exit("--repeat must be at least 1", check.ExitSetup)
+			}
 			code, err := check.Run(ctx, check.Options{
 				Summary:          cmd.Bool("summary"),
 				Version:          cmd.Root().Version,
