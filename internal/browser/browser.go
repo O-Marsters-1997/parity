@@ -74,6 +74,9 @@ func (c *Chromium) launchDocker() (playwright.Browser, error) {
 	if err != nil {
 		return nil, fmt.Errorf("find playwright driver: %w", err)
 	}
+	if err := driver.DownloadDriver(); err != nil {
+		return nil, fmt.Errorf("download playwright driver: %w", err)
+	}
 	pw, err := playwright.Run(&playwright.RunOptions{SkipInstallBrowsers: true})
 	if err != nil {
 		return nil, fmt.Errorf("start playwright: %w", err)
