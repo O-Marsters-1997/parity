@@ -107,9 +107,13 @@ The other commands:
 
 | Command            | Does                                                                         |
 |--------------------|------------------------------------------------------------------------------|
-| `parity shots`     | screenshots both sides of each pair into `design/shots`                      |
+| `parity shots`     | screenshots both sides of each pair into `design/shots`, plus an overlay     |
 | `parity direction` | reports which side of each pair is behind the prototype ref                  |
 | `parity map`       | drafts `[[pair.element]]` TOML from unmapped elements with matching text     |
+
+For each state and width, `shots` also writes `<state>-<width>-overlay.png` beside the two
+screenshots: app on the left, prototype on the right, with every mismatched or missing element's box
+outlined in red. The CI action uploads the folder as `parity-shots` when a check fails.
 
 ## Use in CI
 

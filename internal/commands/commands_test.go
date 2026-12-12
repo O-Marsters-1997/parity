@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -65,7 +67,11 @@ type fakeShooter struct {
 func (f *fakeShooter) Screenshot(_ context.Context, t browser.Target, path string) error {
 	f.paths = append(f.paths, path)
 	f.targets = append(f.targets, t)
-	return nil
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		return err
+	}
+	return os.WriteFile(path, buf.Bytes(), 0o644)
 }
 
 func run(t *testing.T, m *fakeMeasurer, args ...string) (code int, out string) {
@@ -127,13 +133,18 @@ func TestShots(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := writeRepo(t, manifestFor(tt.appURL))
 			s := &fakeShooter{}
-			code, _ := runCmd(t, nil, s, "shots", append([]string{"--root", root}, tt.args...)...)
+			code, _ := runCmd(t, &fakeMeasurer{}, s, "shots", append([]string{"--root", root}, tt.args...)...)
 			if code != tt.wantCode {
 				t.Errorf("exit = %d, want %d", code, tt.wantCode)
 			}
 			var got []string
 			for _, p := range s.paths {
 				got = append(got, strings.TrimPrefix(p, root+"/"))
+				if overlay, ok := strings.CutSuffix(p, "-app.png"); ok {
+					if _, err := os.Stat(overlay + "-overlay.png"); err != nil {
+						t.Errorf("no overlay beside %s: %v", p, err)
+					}
+				}
 			}
 			if diff := cmp.Diff(tt.want, got); diff != "" {
 				t.Errorf("paths (-want +got):\n%s", diff)
@@ -150,7 +161,7 @@ func shotsRelativeRoot(t *testing.T) {
 	root := writeRepo(t, "[parity]\napp_url='"+srv.URL+"'\nwidths=[1440]\n[[pair]]\nid='rail'\nroute='/r'\nprototype='rail.html'\n")
 	t.Chdir(root)
 	s := &fakeShooter{}
-	if code, _ := runCmd(t, nil, s, "shots"); code != 0 {
+	if code, _ := runCmd(t, &fakeMeasurer{}, s, "shots"); code != 0 {
 		t.Fatalf("exit = %d", code)
 	}
 	if len(s.targets) != 2 {
@@ -166,7 +177,7 @@ func shotsTargets(t *testing.T) {
 	t.Cleanup(srv.Close)
 	root := writeRepo(t, "[parity]\napp_url='"+srv.URL+"'\nwidths=[1440]\n[[pair]]\nid='rail'\nroute='/r'\nprototype='rail.html'\nfixture='echo {}'\n")
 	s := &fakeShooter{}
-	if code, _ := runCmd(t, nil, s, "shots", "--root", root); code != 0 {
+	if code, _ := runCmd(t, &fakeMeasurer{}, s, "shots", "--root", root); code != 0 {
 		t.Fatalf("exit = %d", code)
 	}
 	if len(s.targets) != 2 {

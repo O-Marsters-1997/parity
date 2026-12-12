@@ -135,6 +135,19 @@ func Shots(ctx context.Context, o Options) (code int, err error) {
 			if err := o.Shooter.Screenshot(ctx, protoT, base+"prototype.png"); err != nil {
 				return ExitSetup, fmt.Errorf("pair %q: screenshot prototype %s@%d: %w", p.ID, st.Name, w, err)
 			}
+			app, err := o.Measurer.Measure(ctx, appT)
+			if err != nil {
+				return ExitSetup, fmt.Errorf("pair %q: measure app %s@%d: %w", p.ID, st.Name, w, err)
+			}
+			proto, err := o.Measurer.Measure(ctx, protoT)
+			if err != nil {
+				return ExitSetup, fmt.Errorf("pair %q: measure prototype %s@%d: %w", p.ID, st.Name, w, err)
+			}
+			r := &report{o: o}
+			names := flaggedNames(r.compare(p, st.Name, w, app, proto))
+			if err := writeOverlay(base+"app.png", base+"prototype.png", base+"overlay.png", flaggedBoxes(app, names), flaggedBoxes(proto, names)); err != nil {
+				return ExitSetup, fmt.Errorf("pair %q: overlay %s@%d: %w", p.ID, st.Name, w, err)
+			}
 			taken++
 		}
 	}
