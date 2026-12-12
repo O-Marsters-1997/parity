@@ -276,7 +276,7 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 	for s, ls := range added {
 		slices.SortFunc(ls, compareLine)
 		d.AddedLines = append(d.AddedLines, ls[:max(0, len(ls)-converted[s])]...)
-		convertedWithExtra = convertedWithExtra ||missingUnits[s] > 0 && len(ls) > converted[s]
+		convertedWithExtra = convertedWithExtra || missingUnits[s] > 0 && len(ls) > converted[s]
 	}
 	for s, ls := range resolved {
 		d.ResolvedLines = append(d.ResolvedLines, ls[:max(0, len(ls)-converted[s])]...)
