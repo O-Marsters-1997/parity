@@ -49,13 +49,15 @@ func TestScripts(t *testing.T) {
 			if err != nil {
 				return err
 			}
+			link := filepath.Join(env.WorkDir, ".cache")
 			if runtime.GOOS == "darwin" {
-				if err := os.MkdirAll(filepath.Join(env.WorkDir, "Library"), 0o755); err != nil {
-					return err
-				}
-				if err := os.Symlink(cache, filepath.Join(env.WorkDir, "Library", "Caches")); err != nil {
-					return err
-				}
+				link = filepath.Join(env.WorkDir, "Library", "Caches")
+			}
+			if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+				return err
+			}
+			if err := os.Symlink(cache, link); err != nil {
+				return err
 			}
 			env.Vars = append(env.Vars,
 				"HOME="+env.WorkDir,
