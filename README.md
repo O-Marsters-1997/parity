@@ -75,6 +75,12 @@ unmapped `required` class, 2 on a setup error, and 0 otherwise. The baseline ver
 `baseline: measured in <old>, this is <now>; rebaseline`, and gives every failing pair the reason
 `environment_differs`. A baseline with no `env` is judged as before.
 
+A baseline line for a style property (padding, colour, font and the like) carries the app's value, so a
+mismatch that gets worse, such as padding 12px to 16px, judges as `regressed`. Box properties (`top`, `left`,
+`width`, `height`) stay value-free because they follow content. A baseline written before this change still
+loads, and its style lines without a value match any value; run `parity check --write-baseline <file>` again to
+record values.
+
 To gate CI on an app that still has known mismatches, add `--fail-on-regression`. Then `check`
 exits 1 only when a pair regressed, a pair shows a data-mismatch, or a pair with no entry in the
 baseline has any failing line:
