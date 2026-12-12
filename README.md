@@ -71,7 +71,7 @@ session: regressed: lines 262 -> 329 (+67), causes 15 -> 26, converted 0, added 
 unmapped `required` class, 2 on a setup error, and 0 otherwise. The baseline verdict is printed and does not change the exit code.
 
 `--write-baseline` stamps the browser environment into the file as `env` (`native:<os>/<chromium version>` or
-`docker:<driver version>`). `--baseline` against a file whose `env` differs exits 2, prints
+`docker:<driver version>/amd64`). `--baseline` against a file whose `env` differs exits 2, prints
 `baseline: measured in <old>, this is <now>; rebaseline`, and gives every failing pair the reason
 `environment_differs`. A baseline with no `env` is judged as before.
 

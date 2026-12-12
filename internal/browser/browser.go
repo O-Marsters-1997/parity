@@ -96,14 +96,14 @@ func (c *Chromium) launchDocker() (playwright.Browser, error) {
 	if err != nil {
 		return nil, errors.Join(err, stopContainer(id), pw.Stop())
 	}
-	c.pw, c.browser, c.container, c.env = pw, b, id, "docker:"+driver.Version
+	c.pw, c.browser, c.container, c.env = pw, b, id, "docker:"+driver.Version+"/amd64"
 	return b, nil
 }
 
 func startContainer(version string) (id, endpoint string, err error) {
 	const port = "3000"
 	run := fmt.Sprintf("npx -y playwright@%s run-server --port %s --host 0.0.0.0", version, port)
-	out, err := exec.Command("docker", "run", "-d", "--rm", "--init", "--ipc=host",
+	out, err := exec.Command("docker", "run", "-d", "--rm", "--init", "--ipc=host", "--platform", "linux/amd64",
 		"-p", "127.0.0.1::"+port, "--user", "pwuser", "--workdir", "/home/pwuser",
 		"mcr.microsoft.com/playwright:v"+version+"-noble", "/bin/sh", "-c", run).Output()
 	if err != nil {

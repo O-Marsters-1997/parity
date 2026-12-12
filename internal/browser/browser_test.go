@@ -285,14 +285,14 @@ func TestChromium_Docker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(env, "docker:") {
-		t.Errorf("Env() = %q, want docker: prefix", env)
+	if !strings.HasPrefix(env, "docker:") || !strings.HasSuffix(env, "/amd64") {
+		t.Errorf("Env() = %q, want docker:<tag>/amd64", env)
 	}
 	closed = true
 	if err := c.Close(); err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command("docker", "ps", "-q", "--filter", "ancestor=mcr.microsoft.com/playwright:v"+strings.TrimPrefix(env, "docker:")+"-noble").Output()
+	out, err := exec.Command("docker", "ps", "-q", "--filter", "ancestor=mcr.microsoft.com/playwright:v"+strings.TrimSuffix(strings.TrimPrefix(env, "docker:"), "/amd64")+"-noble").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
