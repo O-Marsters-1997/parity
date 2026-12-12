@@ -192,7 +192,7 @@ gh run download <id> -n parity-baselines -D design/parity
 
 **Rebaseline.** Every run uploads a fresh baseline as `parity-baselines`. Accept it with the same `gh run download <id> -n parity-baselines -D design/parity`, or write one locally with `--browser docker`. A PR that moves `prototype-ref` rebaselines in that PR.
 
-Inputs: `prototype-repo`, `start` and `app-url` are required. `prototype-token`, `prototype-path` (default `.`, the folder of `prototype-repo` that holds the prototype), `wait-on`, `baseline` (default `design/parity/baseline.json`) and `working-directory` (default `.`) are optional.
+Inputs: `prototype-repo`, `start` and `app-url` are required. `prototype-token`, `prototype-path` (default `.`, the folder of `prototype-repo` that holds the prototype), `wait-on`, `baseline` (default `design/parity/baseline.json`), `pair` (check one pair id; its `parity-baselines` artifact then holds only that pair, so merge it into the committed file) and `working-directory` (default `.`) are optional.
 
 ## Configuration
 
