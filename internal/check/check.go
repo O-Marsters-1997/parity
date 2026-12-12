@@ -294,23 +294,18 @@ type difference struct {
 
 func (r *report) differences(p manifest.Pair, cell baseline.Cell, res compare.Result) []difference {
 	where := fmt.Sprintf("[%s]", cell)
-	c := r.cur
-	var out []difference
+	c, out := r.cur, []difference(nil)
 	for _, m := range res.Missing {
-		out = append(out, difference{baseline.Line{Class: baseline.ClassMissing, Element: m.Element, Context: cell.String(), Instance: m.Context, MissingUnits: m.Prototype},
-			fmt.Sprintf("missing %s %s", m, where), true, &c.missing})
+		out = append(out, difference{baseline.Line{Class: baseline.ClassMissing, Element: m.Element, Context: cell.String(), Instance: m.Context, MissingUnits: m.Prototype}, fmt.Sprintf("missing %s %s", m, where), true, &c.missing})
 	}
 	for _, e := range res.ContextDiffs {
-		out = append(out, difference{baseline.Line{Class: baseline.ClassContext, Element: e, Context: cell.String()},
-			fmt.Sprintf("context differs: %s %s", e, where), true, &c.contextDiffs})
+		out = append(out, difference{baseline.Line{Class: baseline.ClassContext, Element: e, Context: cell.String()}, fmt.Sprintf("context differs: %s %s", e, where), true, &c.contextDiffs})
 	}
 	for _, u := range res.Unserved {
-		out = append(out, difference{baseline.Line{Class: baseline.ClassUnserved, Element: u, Context: cell.String()},
-			fmt.Sprintf("unserved %s %s", u, where), true, &c.unserved})
+		out = append(out, difference{baseline.Line{Class: baseline.ClassUnserved, Element: u, Context: cell.String()}, fmt.Sprintf("unserved %s %s", u, where), true, &c.unserved})
 	}
 	for _, name := range res.TagGaps {
-		out = append(out, difference{baseline.Line{Class: baseline.ClassUnmapped, Element: "tag gap " + name},
-			fmt.Sprintf("tag gap %s: app and prototype tags differ, so box and display were not compared", name), false, &c.unmapped})
+		out = append(out, difference{baseline.Line{Class: baseline.ClassUnmapped, Element: "tag gap " + name}, fmt.Sprintf("tag gap %s: app and prototype tags differ, so box and display were not compared", name), false, &c.unmapped})
 	}
 	for _, u := range res.UnmappedApp {
 		out = append(out, difference{baseline.Line{Class: baseline.ClassUnmapped, Element: "app " + u}, "unmapped app " + u, false, &c.unmapped})

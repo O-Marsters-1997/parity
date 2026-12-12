@@ -20,11 +20,10 @@ func TestReport_differences(t *testing.T) {
 		UnmappedApp:       []string{"a"},
 		UnmappedPrototype: []string{"p", "q"},
 	}
+	got := r.differences(manifest.Pair{}, baseline.Cell{State: "default", Width: 800}, res)
 	var lines []baseline.Line
-	var texts []string
-	for _, d := range r.differences(manifest.Pair{}, baseline.Cell{State: "default", Width: 800}, res) {
+	for _, d := range got {
 		lines = append(lines, d.line)
-		texts = append(texts, d.text)
 	}
 	wantLines := []baseline.Line{
 		{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800", Instance: "tbl", MissingUnits: 8},
@@ -38,8 +37,8 @@ func TestReport_differences(t *testing.T) {
 	if diff := cmp.Diff(wantLines, lines); diff != "" {
 		t.Errorf("differences lines (-want +got):\n%s", diff)
 	}
-	if len(texts) != len(wantLines) || texts[5] != "unmapped required prototype p [default@800]" || texts[6] != "unmapped prototype q" {
-		t.Errorf("differences texts = %q", texts)
+	if got[5].text != "unmapped required prototype p [default@800]" || !got[5].fails || got[6].fails {
+		t.Errorf("required prototype = %+v, optional = %+v", got[5], got[6])
 	}
 }
 
