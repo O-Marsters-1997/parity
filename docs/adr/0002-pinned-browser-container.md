@@ -49,3 +49,28 @@ tunnel. The run stays deterministic: same inputs, same image, same output.
 - Moving from `file://` to HTTP may shift measurements on prototypes that relied on `file://`
   behaviour. No adopter has committed baselines yet, so this is the cheap moment.
 - Writing a baseline locally now requires Docker.
+
+## Spike result: the architectures differ
+
+Run 2026-12-12 on command-center's 12 pairs, `parity check --browser docker --json`, image
+`playwright:v1.64.1-noble`, once native arm64 and once with `DOCKER_DEFAULT_PLATFORM=linux/amd64`
+(emulated). Two arm64 runs were identical, so the difference is the architecture, not noise.
+
+| Pair | arm64 mismatches | amd64 mismatches |
+| --- | --- | --- |
+| home | 207 | 25 |
+| tickets | 285 | 13 |
+| factory | 261 | 26 |
+| feature-health | 310 | 124 |
+| feature-health-board | 213 | 143 |
+| feature-health-launch | 159 | 124 |
+| launch | 108 | 40 |
+| session | 143 | 13 |
+| session-changes | 127 | 13 |
+| activity | 175 | 111 |
+| insights | 358 | 13 |
+| repos | 185 | 26 |
+
+Every pair differs, so the stamp must carry the arch and docker mode forces `linux/amd64`
+(follow-up ticket). Which side is closer to Chrome on Linux CI was not judged here; amd64 matches
+the CI runner, which is why it is the one to force.
