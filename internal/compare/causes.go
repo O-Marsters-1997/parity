@@ -6,6 +6,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strings"
 )
 
 type Cause struct {
@@ -127,6 +128,9 @@ func newCause(ms []Mismatch, order []string, members []int, offset bool) Cause {
 }
 
 func delta(m Mismatch) (float64, bool) {
+	if !strings.HasSuffix(m.App, "px") || !strings.HasSuffix(m.Prototype, "px") {
+		return 0, false
+	}
 	a, ok1 := parseLength(m.App)
 	p, ok2 := parseLength(m.Prototype)
 	return a - p, ok1 && ok2
