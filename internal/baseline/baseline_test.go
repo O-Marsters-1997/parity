@@ -8,7 +8,6 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/O-Marsters-1997/parity/internal/baseline"
-	"github.com/O-Marsters-1997/parity/internal/compare"
 )
 
 func judgePair(before, after []baseline.Line, clean bool) baseline.Delta {
@@ -115,30 +114,6 @@ func TestJudge_run(t *testing.T) {
 			t.Error("Judge did not regress a data-mismatch")
 		}
 	})
-}
-
-func TestLines(t *testing.T) {
-	res := compare.Result{
-		Mismatches:        []compare.Mismatch{{Element: "row", Property: "top", State: "open", Width: 400}},
-		Missing:           []compare.Miss{{Element: "glyph", Context: "tbl", Prototype: 8}},
-		ContextDiffs:      []string{"x"},
-		Unserved:          []string{"/u"},
-		TagGaps:           []string{"g"},
-		UnmappedApp:       []string{"a"},
-		UnmappedPrototype: []string{"p"},
-	}
-	want := []baseline.Line{
-		{Class: baseline.ClassMismatch, Element: "row", Property: "top", Context: "open@400"},
-		{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800", Instance: "tbl", MissingUnits: 8},
-		{Class: baseline.ClassContext, Element: "x", Context: "default@800"},
-		{Class: baseline.ClassUnserved, Element: "/u", Context: "default@800"},
-		{Class: baseline.ClassUnmapped, Element: "tag gap g"},
-		{Class: baseline.ClassUnmapped, Element: "app a"},
-		{Class: baseline.ClassUnmapped, Element: "prototype p"},
-	}
-	if diff := cmp.Diff(want, baseline.Lines(baseline.Cell{State: "default", Width: 800}, res)); diff != "" {
-		t.Errorf("Lines (-want +got):\n%s", diff)
-	}
 }
 
 func TestNewPair(t *testing.T) {

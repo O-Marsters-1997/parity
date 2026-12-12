@@ -13,7 +13,6 @@ import (
 	"github.com/O-Marsters-1997/parity/internal/direction"
 	"github.com/O-Marsters-1997/parity/internal/draft"
 	"github.com/O-Marsters-1997/parity/internal/manifest"
-	"github.com/O-Marsters-1997/parity/internal/tokens"
 )
 
 func Router(m check.Measurer, s check.Shooter) []*cli.Command {
@@ -92,13 +91,6 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 		},
 		Action: directionReport,
 	}, {
-		Name:  "tokens",
-		Usage: "run tokens_command, write <prototype>/tokens.css and print the token changes",
-		Flags: []cli.Flag{
-			&cli.StringFlag{Name: "root", Value: ".", Usage: "repo root holding design/manifest.toml"},
-		},
-		Action: writeTokens,
-	}, {
 		Name:  "map",
 		Usage: "print [[pair.element]] TOML drafted from unmapped elements with matching text",
 		Flags: []cli.Flag{
@@ -149,23 +141,6 @@ func directionReport(ctx context.Context, cmd *cli.Command) error {
 	for _, r := range reports {
 		if _, err := fmt.Fprintf(cmd.Root().Writer, "%s\t%s\tapp: %s\tprototype: %s\n", r.Pair, r.Status, strings.Join(r.AppFiles, ", "), strings.Join(r.PrototypeFiles, ", ")); err != nil {
 			return fmt.Errorf("write direction: %w", err)
-		}
-	}
-	return nil
-}
-
-func writeTokens(ctx context.Context, cmd *cli.Command) error {
-	root, m, err := load(cmd)
-	if err != nil {
-		return cli.Exit(err.Error(), check.ExitSetup)
-	}
-	changes, err := tokens.Write(ctx, root, m.Parity)
-	if err != nil {
-		return cli.Exit(err.Error(), check.ExitSetup)
-	}
-	for _, c := range changes {
-		if _, err := fmt.Fprintf(cmd.Root().Writer, "%s: %q -> %q\n", c.Token, c.Old, c.New); err != nil {
-			return fmt.Errorf("write token change: %w", err)
 		}
 	}
 	return nil

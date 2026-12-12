@@ -26,6 +26,47 @@ const (
 	PropBorderWidth, PropBorderRadius, PropDisplay                       Property = "border-width", "border-radius", "display"
 )
 
+type kind int
+
+const (
+	kindLength kind = iota
+	kindBox
+	kindColour
+	kindKeyword
+)
+
+type measure struct {
+	prop Property
+	kind kind
+}
+
+var measured = []measure{
+	{PropTop, kindBox}, {PropLeft, kindBox}, {PropWidth, kindBox}, {PropHeight, kindBox},
+	{PropPaddingTop, kindLength}, {PropPaddingRight, kindLength}, {PropPaddingBottom, kindLength}, {PropPaddingLeft, kindLength},
+	{PropMarginTop, kindLength}, {PropMarginRight, kindLength}, {PropMarginBottom, kindLength}, {PropMarginLeft, kindLength},
+	{PropRowGap, kindLength}, {PropColumnGap, kindLength},
+	{PropFontSize, kindLength}, {PropFontWeight, kindLength}, {PropLineHeight, kindLength}, {PropLetterSpacing, kindLength},
+	{PropColor, kindColour}, {PropBackground, kindColour}, {PropBorderColor, kindColour},
+	{PropBorderWidth, kindLength}, {PropBorderRadius, kindLength}, {PropDisplay, kindKeyword},
+}
+
+func MeasuredProps() []Property {
+	out := make([]Property, len(measured))
+	for i, m := range measured {
+		out[i] = m.prop
+	}
+	return out
+}
+
+func kindOf(p Property) kind {
+	for _, m := range measured {
+		if m.prop == p {
+			return m.kind
+		}
+	}
+	return kindLength
+}
+
 const (
 	LengthTolerance = 0.5 // px
 	ColourTolerance = 1.0 // ΔE in OKLab, on colours the page normalised to oklch()
@@ -92,8 +133,6 @@ type Result struct {
 }
 
 const TextShareFloor = 0.5
-
-var boxProps = []Property{PropTop, PropLeft, PropWidth, PropHeight}
 
 func Compare(state string, width int, app, prototype Snapshot, known []manifest.KnownDiff) Result {
 	res := Result{
@@ -211,7 +250,9 @@ func pairByPosition(a, b []Node) (pairs [][2]Node, extraA, extraB []Node) {
 }
 
 func boxesAgree(a, p Node) bool {
-	return !slices.ContainsFunc(boxProps, func(prop Property) bool { return !equal(prop, a.Props[prop], p.Props[prop]) })
+	return !slices.ContainsFunc(measured, func(m measure) bool {
+		return m.kind == kindBox && !equal(m.prop, a.Props[m.prop], p.Props[m.prop])
+	})
 }
 
 func unpaired(ns []Node, used []bool) []Node {
@@ -254,7 +295,7 @@ func compareNode(res *Result, used map[int]bool, name, state string, width int, 
 		props[k] = true
 	}
 	for _, prop := range slices.Sorted(maps.Keys(props)) {
-		if skipBox && slices.Contains(boxProps, prop) {
+		if skipBox && kindOf(prop) == kindBox {
 			continue
 		}
 		if !sameTag && prop == PropDisplay {
@@ -330,11 +371,13 @@ func equal(prop Property, a, b string) bool {
 	if a == b {
 		return true
 	}
-	switch prop {
-	case PropColor, PropBackground, PropBorderColor:
+	switch kindOf(prop) {
+	case kindColour:
 		la, ok1 := parseOKLCH(a)
 		lb, ok2 := parseOKLCH(b)
 		return ok1 && ok2 && deltaE(la, lb) < ColourTolerance
+	case kindKeyword:
+		return false
 	default:
 		fa, ok1 := parseLength(a)
 		fb, ok2 := parseLength(b)

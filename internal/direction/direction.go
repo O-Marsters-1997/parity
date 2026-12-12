@@ -77,20 +77,12 @@ func Pairs(ctx context.Context, root string, m manifest.Manifest) ([]Report, err
 			protoHits = append(protoHits, filepath.Clean(page))
 		}
 		for _, e := range p.Elements {
-			if e.App != "" {
-				locs, err := locate.App(root, e.App)
-				if err != nil {
-					return nil, fmt.Errorf("pair %q element %q: %w", p.ID, e.Name, err)
-				}
-				appHits = append(appHits, rel(root, locs)...)
+			app, proto, err := locate.Element(root, protoDir, e)
+			if err != nil {
+				return nil, fmt.Errorf("pair %q element %q: %w", p.ID, e.Name, err)
 			}
-			if e.Prototype != "" {
-				locs, err := locate.Prototype(protoDir, e.Prototype)
-				if err != nil {
-					return nil, fmt.Errorf("pair %q element %q: %w", p.ID, e.Name, err)
-				}
-				protoHits = append(protoHits, rel(protoDir, locs)...)
-			}
+			appHits = append(appHits, rel(root, app)...)
+			protoHits = append(protoHits, rel(protoDir, proto)...)
 		}
 		r := Report{Pair: p.ID, AppFiles: keep(appHits, appChanged), PrototypeFiles: keep(protoHits, protoFiles)}
 		switch {
