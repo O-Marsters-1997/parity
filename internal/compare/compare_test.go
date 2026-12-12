@@ -193,6 +193,49 @@ func TestCompare_pairsByPosition(t *testing.T) {
 	}
 }
 
+func TestCompare_pairsByTextBeforePosition(t *testing.T) {
+	row := func(text string, top float64, rel bool) compare.Node {
+		width := map[string]string{"a": "10px", "b": "20px"}[text]
+		n := compare.Node{Found: true, Text: text, Props: props{compare.PropTop: fmt.Sprintf("%gpx", top), compare.PropWidth: width}}
+		if rel {
+			n.Rel = &compare.Offset{Top: top}
+		}
+		return n
+	}
+	snapOf := func(ns ...compare.Node) compare.Snapshot {
+		return compare.Snapshot{Nodes: map[string]compare.Node{"x": ns[0]}, Instances: map[string][]compare.Node{"x": ns}}
+	}
+	for _, rel := range []bool{true, false} {
+		t.Run(fmt.Sprintf("same texts in another order, rel=%v", rel), func(t *testing.T) {
+			app := snapOf(row("a", 0, rel), row("b", 40, rel))
+			proto := snapOf(row("b", 0, rel), row("a", 40, rel))
+			got := compare.Compare("s", 1440, app, proto, nil)
+			for _, m := range got.Mismatches {
+				if m.Property == compare.PropWidth {
+					t.Errorf("width mismatch %+v, want rows paired by text", m)
+				}
+			}
+			if len(got.Missing) != 0 {
+				t.Errorf("Missing = %+v, want none", got.Missing)
+			}
+		})
+	}
+	t.Run("repeated text keeps positional pairing", func(t *testing.T) {
+		app := snapOf(row("a", 0, true), row("b", 40, true), row("a", 80, true))
+		proto := snapOf(row("b", 40, true), row("a", 80, true))
+		got := compare.Compare("s", 1440, app, proto, nil)
+		if want := []compare.Miss{{Element: "x", App: 1}}; cmp.Diff(want, got.Missing) != "" || len(got.Mismatches) != 0 {
+			t.Errorf("Missing = %+v, Mismatches = %+v, want one app extra and no mismatches", got.Missing, got.Mismatches)
+		}
+	})
+	t.Run("text on one side only pairs by position", func(t *testing.T) {
+		got := compare.Compare("s", 1440, snapOf(row("a", 0, false), row("", 40, false)), snapOf(row("z", 0, false), row("", 40, false)), nil)
+		if len(got.Mismatches) != 1 || got.Mismatches[0].Property != compare.PropWidth {
+			t.Errorf("Mismatches = %+v, want only the width of the positional pair", got.Mismatches)
+		}
+	})
+}
+
 func TestCompare_contextDiffers(t *testing.T) {
 	node := func(ctx, width string) compare.Node {
 		return compare.Node{Found: true, Context: ctx, Props: props{compare.PropWidth: width}}

@@ -45,8 +45,10 @@ type Options struct {
 	Measurer         Measurer
 	Shooter          Shooter
 	State            string
+	AppURL           string
 	Summary          bool // print per-pair counts instead of every line
 	Version          string
+	Env              string // from Chromium.Env; stamped into a written baseline, compared on --baseline
 	Baseline         string
 	WriteBaseline    string
 	FailOnRegression bool
@@ -67,44 +69,53 @@ func (pg page) targets(st manifest.State, w int) (app, proto browser.Target) {
 	return app, proto
 }
 
-func prepare(ctx context.Context, o Options) ([]page, error) {
+func prepare(ctx context.Context, o Options) (pages []page, stop func() error, err error) {
 	pairs := o.Manifest.Pairs
 	if o.Pair != "" {
 		pairs = slices.DeleteFunc(slices.Clone(pairs), func(p manifest.Pair) bool { return p.ID != o.Pair })
 		if len(pairs) == 0 {
-			return nil, fmt.Errorf("no pair %q in manifest", o.Pair)
+			return nil, nil, fmt.Errorf("no pair %q in manifest", o.Pair)
 		}
 	}
-	appURL, err := resolveAppURL(o.Root, o.Manifest.Parity.AppURL)
+	appURL := o.Manifest.Parity.AppURL
+	if o.AppURL != "" {
+		appURL = o.AppURL
+	}
+	appURL, err = resolveAppURL(o.Root, appURL)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := ping(ctx, appURL); err != nil {
-		return nil, fmt.Errorf("start the app: just web-dev (%w)", err)
+		return nil, nil, fmt.Errorf("start the app: just web-dev (%w)", err)
 	}
-	pages := make([]page, len(pairs))
+	protoURL, stop, err := serveDir(filepath.Join(o.Root, o.Manifest.Parity.Prototype))
+	if err != nil {
+		return nil, nil, err
+	}
+	pages = make([]page, len(pairs))
 	for i, p := range pairs {
 		pg := page{
 			pair:      p,
 			appPage:   strings.TrimRight(appURL, "/") + p.Route,
-			protoPage: "file://" + filepath.Join(o.Root, o.Manifest.Parity.Prototype, p.Prototype),
+			protoPage: protoURL + "/" + p.Prototype,
 		}
 		pg.appSel, pg.protoSel = selectors(p.Elements)
 		if p.Fixture != "" {
 			if pg.fixture, err = fixture.Run(ctx, o.Root, p.Fixture); err != nil {
-				return nil, fmt.Errorf("pair %q: %w", p.ID, err)
+				return nil, nil, errors.Join(fmt.Errorf("pair %q: %w", p.ID, err), stop())
 			}
 		}
 		pages[i] = pg
 	}
-	return pages, nil
+	return pages, stop, nil
 }
 
-func Shots(ctx context.Context, o Options) (int, error) {
-	pages, err := prepare(ctx, o)
+func Shots(ctx context.Context, o Options) (code int, err error) {
+	pages, stop, err := prepare(ctx, o)
 	if err != nil {
 		return ExitSetup, err
 	}
+	defer func() { err = errors.Join(err, stop()) }()
 	taken := 0
 	for _, pg := range pages {
 		p := pg.pair
@@ -152,14 +163,15 @@ func cells(p manifest.Pair, widths []int, only int) iter.Seq2[manifest.State, in
 	}
 }
 
-func Run(ctx context.Context, o Options) (int, error) {
+func Run(ctx context.Context, o Options) (code int, err error) {
 	if o.FailOnRegression && o.Baseline == "" {
 		return ExitSetup, errors.New("--fail-on-regression needs --baseline")
 	}
-	pages, err := prepare(ctx, o)
+	pages, stop, err := prepare(ctx, o)
 	if err != nil {
 		return ExitSetup, err
 	}
+	defer func() { err = errors.Join(err, stop()) }()
 
 	r := &report{o: o, seen: map[string]bool{}}
 	if w := r.refWarning(ctx); w != "" {
@@ -186,10 +198,11 @@ func MeasureDefault(ctx context.Context, o Options) (app, proto compare.Snapshot
 	if !slices.ContainsFunc(o.Manifest.Pairs, func(p manifest.Pair) bool { return p.ID == o.Pair }) {
 		return app, proto, fmt.Errorf("no pair %q in manifest", o.Pair)
 	}
-	pages, err := prepare(ctx, o)
+	pages, stop, err := prepare(ctx, o)
 	if err != nil {
 		return app, proto, err
 	}
+	defer func() { err = errors.Join(err, stop()) }()
 	pg := pages[0]
 	for st, w := range cells(pg.pair, o.Manifest.Parity.Widths, 0) {
 		appT, protoT := pg.targets(st, w)
@@ -203,6 +216,8 @@ func MeasureDefault(ctx context.Context, o Options) (app, proto compare.Snapshot
 	}
 	return app, proto, nil
 }
+
+var boxProps = []compare.Property{compare.PropTop, compare.PropLeft, compare.PropWidth, compare.PropHeight}
 
 type report struct {
 	o        Options
@@ -225,12 +240,13 @@ type pairStats struct {
 	order                                                              []string
 	found                                                              []compare.Mismatch
 	keys                                                               []baseline.Line
+	values                                                             map[baseline.Line][2]string
 	failed                                                             bool
 }
 
 func (r *report) pair(ctx context.Context, pg page) error {
 	p := pg.pair
-	r.cur = &pairStats{id: p.ID, elements: map[string]int{}, props: map[string]int{}}
+	r.cur = &pairStats{id: p.ID, elements: map[string]int{}, props: map[string]int{}, values: map[baseline.Line][2]string{}}
 	for _, e := range p.Elements {
 		r.cur.order = append(r.cur.order, e.Name)
 	}
@@ -262,7 +278,14 @@ func (r *report) pair(ctx context.Context, pg page) error {
 			if err := r.mismatch(p, m); err != nil {
 				return err
 			}
-			r.cur.keys = append(r.cur.keys, baseline.Line{Class: baseline.ClassMismatch, Element: m.Element, Property: string(m.Property), Context: baseline.Cell{State: m.State, Width: m.Width}.String()})
+			k := baseline.Line{Class: baseline.ClassMismatch, Element: m.Element, Property: string(m.Property), Context: baseline.Cell{State: m.State, Width: m.Width}.String()}
+			if _, ok := r.cur.values[k]; !ok {
+				r.cur.values[k] = [2]string{m.App, m.Prototype}
+			}
+			if !slices.Contains(boxProps, m.Property) {
+				k.Value = m.App
+			}
+			r.cur.keys = append(r.cur.keys, k)
 		}
 		for _, d := range r.differences(p, baseline.Cell{State: st.Name, Width: w}, res) {
 			r.cur.keys = append(r.cur.keys, d.line)
@@ -481,6 +504,9 @@ func (r *report) finish() (int, error) {
 }
 
 func (r *report) exit(j *baseline.Judgement) int {
+	if j != nil && j.EnvDrift != nil {
+		return ExitSetup
+	}
 	failed := r.failed
 	if r.o.FailOnRegression {
 		failed = j != nil && j.Regressed

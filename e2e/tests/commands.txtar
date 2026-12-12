@@ -7,3 +7,32 @@ stdout '^   map '
 
 exec parity --version
 stdout 'dev \(none, unknown\)'
+
+! exec parity check --browser firefox
+stderr 'unknown --browser'
+
+exec parity check --help
+stdout '--browser'
+stdout '--app-url'
+
+exec parity shots --help
+stdout '--app-url'
+
+
+[!exec:python3] skip 'needs python3 to serve the app'
+exec python3 -m http.server 7791 --bind 127.0.0.1 &
+exec sleep 1
+! exec parity check --app-url http://127.0.0.1:7791
+stderr 'never settled'
+
+-- index.html --
+<!doctype html><div id="a">x</div><script>setInterval(() => { a.textContent = Math.random() }, 50)</script>
+-- design/prototype/home.html --
+<!doctype html><div id="a">x</div>
+-- design/manifest.toml --
+[parity]
+
+[[pair]]
+id = "home"
+route = "/"
+prototype = "home.html"

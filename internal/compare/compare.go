@@ -76,6 +76,7 @@ type Node struct {
 	Found bool
 	Tag   string // lower-case tag name; mapped elements of different tags skip box and display
 	Props map[Property]string
+	Text  string
 
 	Context string
 	Rel     *Offset // nil without a mapped ancestor
@@ -222,6 +223,20 @@ func pairByPosition(a, b []Node) (pairs [][2]Node, extraA, extraB []Node) {
 		pairs = append(pairs, [2]Node{a[i], b[j]})
 		usedA[i], usedB[j] = true, true
 	}
+	occurrences := func(ns []Node, text string) int {
+		return len(slices.DeleteFunc(slices.Clone(ns), func(n Node) bool { return n.Text != text }))
+	}
+	for i := range a {
+		if a[i].Text == "" || occurrences(a, a[i].Text) != 1 {
+			continue
+		}
+		for j := range b {
+			if b[j].Text == a[i].Text && occurrences(b, a[i].Text) == 1 {
+				take(i, j)
+				break
+			}
+		}
+	}
 	if allRel(a) && allRel(b) {
 		type cand struct {
 			i, j int
@@ -230,6 +245,9 @@ func pairByPosition(a, b []Node) (pairs [][2]Node, extraA, extraB []Node) {
 		var cands []cand
 		for i := range a {
 			for j := range b {
+				if usedA[i] || usedB[j] {
+					continue
+				}
 				d := math.Abs(a[i].Rel.Top-b[j].Rel.Top) + math.Abs(a[i].Rel.Left-b[j].Rel.Left)
 				cands = append(cands, cand{i, j, d})
 			}
@@ -241,7 +259,8 @@ func pairByPosition(a, b []Node) (pairs [][2]Node, extraA, extraB []Node) {
 			}
 		}
 	} else {
-		ia, ib := byPosition(a), byPosition(b)
+		ia := slices.DeleteFunc(byPosition(a), func(i int) bool { return usedA[i] })
+		ib := slices.DeleteFunc(byPosition(b), func(j int) bool { return usedB[j] })
 		for k := range min(len(ia), len(ib)) {
 			take(ia[k], ib[k])
 		}

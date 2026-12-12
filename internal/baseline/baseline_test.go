@@ -43,6 +43,37 @@ func TestJudge(t *testing.T) {
 			if d.Verdict != tt.want || d.Converted != tt.converted {
 				t.Errorf("Judge = %s (%s), want %s with %d converted", d.Verdict, d, tt.want, tt.converted)
 			}
+			if len(d.AddedLines) != d.Added || len(d.ResolvedLines) != d.Resolved {
+				t.Errorf("Judge lists %d added and %d resolved lines, counts say %d and %d", len(d.AddedLines), len(d.ResolvedLines), d.Added, d.Resolved)
+			}
+		})
+	}
+}
+
+func TestJudge_value(t *testing.T) {
+	pad := func(value string) baseline.Line {
+		return baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "padding-top", Context: "default@800", Value: value}
+	}
+	box := func(value string) baseline.Line {
+		return baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800", Value: value}
+	}
+	tests := []struct {
+		name          string
+		before, after []baseline.Line
+		want          baseline.Verdict
+	}{
+		{"style value changes", []baseline.Line{pad("12px")}, []baseline.Line{pad("16px")}, baseline.VerdictRegressed},
+		{"style value holds", []baseline.Line{pad("12px")}, []baseline.Line{pad("12px")}, baseline.VerdictStalled},
+		{"old line matches any value", []baseline.Line{pad("")}, []baseline.Line{pad("16px")}, baseline.VerdictStalled},
+		{"old line does not hide a second line", []baseline.Line{pad("")}, []baseline.Line{pad("16px"), pad("20px")}, baseline.VerdictRegressed},
+		{"style value changes beside a missing line", []baseline.Line{{Class: baseline.ClassMissing, Element: "btn", Context: "default@800"}, pad("12px")}, []baseline.Line{pad("16px")}, baseline.VerdictRegressed},
+		{"box value is not recorded", []baseline.Line{box("")}, []baseline.Line{box("")}, baseline.VerdictStalled},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if d := judgePair(tt.before, tt.after, false); d.Verdict != tt.want {
+				t.Errorf("Judge = %s (%s), want %s", d.Verdict, d, tt.want)
+			}
 		})
 	}
 }
@@ -68,6 +99,22 @@ func TestJudge_missingUnits(t *testing.T) {
 		d := judgePair([]baseline.Line{bare}, []baseline.Line{wide("width")}, false)
 		if d.Converted != 1 {
 			t.Errorf("Judge converted = %d, want 1", d.Converted)
+		}
+	})
+	t.Run("a converted missing line is neither added nor resolved", func(t *testing.T) {
+		bare := baseline.Line{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800"}
+		d := judgePair([]baseline.Line{bare}, []baseline.Line{wide("width"), wide("height")}, false)
+		if diff := cmp.Diff([]baseline.Line{wide("height")}, d.AddedLines); diff != "" {
+			t.Errorf("AddedLines (-want +got):\n%s", diff)
+		}
+		if len(d.ResolvedLines) != 0 || d.Resolved != 0 {
+			t.Errorf("ResolvedLines = %v, want none", d.ResolvedLines)
+		}
+	})
+	t.Run("a resolved missing line lists its units", func(t *testing.T) {
+		d := judgePair([]baseline.Line{glyph}, nil, true)
+		if len(d.ResolvedLines) != 8 || d.Resolved != 8 {
+			t.Errorf("ResolvedLines = %d, Resolved = %d, want 8", len(d.ResolvedLines), d.Resolved)
 		}
 	})
 	t.Run("newly measured mismatches are progress", func(t *testing.T) {
@@ -99,6 +146,17 @@ func TestJudge_run(t *testing.T) {
 		j := baseline.Judge(old, now, map[string]baseline.PairStatus{"home": {Clean: true}})
 		if j.VersionDrift == nil || j.PrototypeDrift == nil || j.Regressed {
 			t.Errorf("Judge = %+v, want both drifts and no regression", j)
+		}
+	})
+	t.Run("env drifts only when both are stamped and differ", func(t *testing.T) {
+		for _, tt := range []struct {
+			old, now string
+			want     bool
+		}{{"docker:1", "native:2", true}, {"docker:1", "docker:1", false}, {"", "native:2", false}, {"docker:1", "", false}} {
+			j := baseline.Judge(baseline.Baseline{Env: tt.old}, baseline.Baseline{Env: tt.now}, nil)
+			if got := j.EnvDrift != nil; got != tt.want {
+				t.Errorf("EnvDrift for %q -> %q = %v, want %v", tt.old, tt.now, got, tt.want)
+			}
 		}
 	})
 	t.Run("a pair with no baseline regresses only if it failed", func(t *testing.T) {

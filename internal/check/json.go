@@ -20,6 +20,28 @@ type PairReport struct {
 	Causes   []string        `json:"causes"`
 	Lines    []baseline.Line `json:"lines"`
 	Baseline *baseline.Delta `json:"baseline,omitempty"`
+	Added    []LineReport    `json:"added,omitempty"`
+	Reason   baseline.Reason `json:"reason,omitempty"`
+}
+
+type LineReport struct {
+	baseline.Line
+	AppValue       string `json:"app_value,omitempty"`
+	PrototypeValue string `json:"prototype_value,omitempty"`
+}
+
+func (s *pairStats) added(d *baseline.Delta) []LineReport {
+	if d == nil {
+		return nil
+	}
+	out := make([]LineReport, len(d.AddedLines))
+	for i, l := range d.AddedLines {
+		key := l
+		key.Value = ""
+		v := s.values[key]
+		out[i] = LineReport{Line: l, AppValue: v[0], PrototypeValue: v[1]}
+	}
+	return out
 }
 
 type Counts struct {
@@ -40,6 +62,14 @@ func (r *report) writeJSON(w io.Writer, exit int, j *baseline.Judgement) error {
 		for j, c := range causes {
 			described[j] = describe(c)
 		}
+		delta := deltaOf(j, s.id)
+		var reason baseline.Reason
+		if s.failed {
+			noBaseline := j != nil && j.NoBaseline[s.id]
+			protoDrift := j != nil && j.PrototypeDrift != nil
+			envDrift := j != nil && j.EnvDrift != nil
+			reason = baseline.Classify(s.data, s.unserved, noBaseline, delta, protoDrift, envDrift)
+		}
 		rep.Pairs[i] = PairReport{
 			ID:     s.id,
 			Failed: s.failed,
@@ -50,7 +80,9 @@ func (r *report) writeJSON(w io.Writer, exit int, j *baseline.Judgement) error {
 			},
 			Causes:   described,
 			Lines:    s.baseline().Lines,
-			Baseline: deltaOf(j, s.id),
+			Baseline: delta,
+			Added:    s.added(delta),
+			Reason:   reason,
 		}
 	}
 	enc := json.NewEncoder(w)

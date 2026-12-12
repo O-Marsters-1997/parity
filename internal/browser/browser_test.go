@@ -1,13 +1,17 @@
 package browser_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -105,6 +109,49 @@ func TestChromium_Measure_SharedWorkerStream(t *testing.T) {
 	if _, err := c.Measure(context.Background(), browser.Target{URL: srv.URL, Width: 800, Selectors: map[string]string{"a": "#a"}, App: true}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func serveHTML(t *testing.T, html string) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(html)) }))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func TestChromium_Measure_Settles(t *testing.T) {
+	c := &browser.Chromium{}
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	t.Run("late render replaces an infinite placeholder", func(t *testing.T) {
+		url := serveHTML(t, `<!doctype html><style>@keyframes p{50%{opacity:.5}} .ph{animation:p 1s infinite}</style>
+<div id="root"><div class="ph" id="ph" data-component="Skeleton">...</div></div>
+<script>
+  const tick = setInterval(() => { document.getElementById("ph").textContent += "." }, 300);
+  setTimeout(() => { clearInterval(tick); document.getElementById("root").innerHTML = '<div id="real" data-component="Real">done</div>' }, 1000);
+</script>`)
+		got, err := c.Measure(context.Background(), browser.Target{URL: url, Width: 800, Selectors: map[string]string{"real": "#real", "ph": "#ph"}, App: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.Nodes["real"].Found {
+			t.Errorf("content missing from %+v", got.Nodes)
+		}
+		if got.Nodes["ph"].Found {
+			t.Errorf("placeholder measured: %+v", got.Nodes)
+		}
+	})
+
+	t.Run("a page that never stops mutating is a setup error", func(t *testing.T) {
+		url := serveHTML(t, `<!doctype html><div id="a">x</div><script>setInterval(() => { document.getElementById("a").textContent = Math.random() }, 50)</script>`)
+		_, err := c.Measure(context.Background(), browser.Target{URL: url, Width: 800, App: true})
+		if err == nil || !strings.Contains(err.Error(), url) {
+			t.Errorf("err = %v, want one naming %s", err, url)
+		}
+	})
 }
 
 func TestChromium_Measure(t *testing.T) {
@@ -239,4 +286,60 @@ func TestChromium_Measure(t *testing.T) {
 			t.Errorf("Unmapped (-want +got):\n%s", diff)
 		}
 	})
+}
+
+func TestChromium_Env_native(t *testing.T) {
+	c := &browser.Chromium{}
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	got, err := c.Env()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prefix := "native:" + runtime.GOOS + "/"; !strings.HasPrefix(got, prefix) {
+		t.Errorf("Env() = %q, want prefix %q", got, prefix)
+	}
+}
+
+func TestChromium_Docker(t *testing.T) {
+	if err := exec.Command("docker", "info").Run(); err != nil {
+		t.Skip("docker is not available")
+	}
+	c := &browser.Chromium{Docker: true}
+	closed := false
+	t.Cleanup(func() {
+		if !closed {
+			if err := c.Close(); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	got, err := c.Measure(context.Background(), browser.Target{URL: serve(t), Width: 800, Selectors: map[string]string{"card": "#card"}, App: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if width := got.Nodes["card"].Props[compare.PropWidth]; width != "108px" {
+		t.Errorf("card width = %q, want 108px", width)
+	}
+	env, err := c.Env()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(env, "docker:") || !strings.HasSuffix(env, "/amd64") {
+		t.Errorf("Env() = %q, want docker:<tag>/amd64", env)
+	}
+	closed = true
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("docker", "ps", "-q", "--filter", "ancestor=mcr.microsoft.com/playwright:v"+strings.TrimSuffix(strings.TrimPrefix(env, "docker:"), "/amd64")+"-noble").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bytes.TrimSpace(out)) != 0 {
+		t.Errorf("containers still running after Close: %s", out)
+	}
 }

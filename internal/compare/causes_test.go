@@ -22,6 +22,18 @@ func TestGroup_consequencesAreNotCauses(t *testing.T) {
 	}
 }
 
+func TestGroup_unitlessCauseHasNoDelta(t *testing.T) {
+	ms := []compare.Mismatch{
+		{Element: "cite", State: "default", Width: 1440, Property: compare.PropFontWeight, App: "400", Prototype: "590"},
+	}
+	want := []compare.Cause{
+		{Element: "cite", Property: compare.PropFontWeight, State: "default", Width: 1440, Earliest: "cite", Members: []int{0}},
+	}
+	if diff := cmp.Diff(want, compare.Group(ms, nil)); diff != "" {
+		t.Errorf("Group (-want +got):\n%s", diff)
+	}
+}
+
 func TestGroup(t *testing.T) {
 	m := func(el string, p compare.Property, app, proto, src string) compare.Mismatch {
 		return compare.Mismatch{Element: el, State: "default", Width: 1440, Property: p, App: app, Prototype: proto, Source: src}

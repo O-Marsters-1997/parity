@@ -7,7 +7,7 @@ import (
 )
 
 func (r *report) snapshot() baseline.Baseline {
-	b := baseline.Baseline{Version: r.o.Version, PrototypeCommit: r.protoHead, Pairs: map[string]baseline.PairBaseline{}}
+	b := baseline.Baseline{Version: r.o.Version, PrototypeCommit: r.protoHead, Env: r.o.Env, Pairs: map[string]baseline.PairBaseline{}}
 	for _, s := range r.pairs {
 		b.Pairs[s.id] = s.baseline()
 	}
@@ -35,6 +35,9 @@ func (r *report) verdictLines(j *baseline.Judgement) []string {
 		return nil
 	}
 	var out []string
+	if d := j.EnvDrift; d != nil {
+		out = append(out, fmt.Sprintf("baseline: measured in %s, this is %s; rebaseline", d.Old, d.Now))
+	}
 	if d := j.VersionDrift; d != nil {
 		out = append(out, fmt.Sprintf("baseline: written by parity %s, this is %s; compare with care", d.Old, d.Now))
 	}

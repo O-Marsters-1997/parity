@@ -36,6 +36,7 @@ type Line struct {
 	Element  string `json:"element"`
 	Property string `json:"property,omitempty"`
 	Context  string `json:"context,omitempty"`
+	Value    string `json:"value,omitempty"`
 
 	Instance     string `json:"instance,omitempty"`
 	MissingUnits int    `json:"prototype,omitempty"`
@@ -49,6 +50,7 @@ type PairBaseline struct {
 type Baseline struct {
 	Version         string                  `json:"version"`
 	PrototypeCommit string                  `json:"prototype_commit,omitempty"`
+	Env             string                  `json:"env,omitempty"`
 	Pairs           map[string]PairBaseline `json:"pairs"`
 }
 
@@ -63,11 +65,13 @@ func (c Cell) String() string { return fmt.Sprintf("%s@%d", c.State, c.Width) }
 // NewPair sorts lines and counts a repeated unmapped line once.
 func NewPair(lines []Line, causes int) PairBaseline {
 	lines = slices.Clone(lines)
-	slices.SortFunc(lines, func(a, b Line) int {
-		return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context), cmp.Compare(a.Instance, b.Instance))
-	})
+	slices.SortFunc(lines, compareLine)
 	lines = slices.CompactFunc(lines, func(a, b Line) bool { return a == b && a.Class == ClassUnmapped })
 	return PairBaseline{Lines: lines, Causes: causes}
+}
+
+func compareLine(a, b Line) int {
+	return cmp.Or(cmp.Compare(a.Class, b.Class), cmp.Compare(a.Element, b.Element), cmp.Compare(a.Property, b.Property), cmp.Compare(a.Context, b.Context), cmp.Compare(a.Value, b.Value), cmp.Compare(a.Instance, b.Instance), cmp.Compare(a.MissingUnits, b.MissingUnits))
 }
 
 func Read(path string) (Baseline, error) {
@@ -104,6 +108,9 @@ type Delta struct {
 	Added        int     `json:"added"`
 	Resolved     int     `json:"resolved"`
 	Verdict      Verdict `json:"verdict"`
+
+	AddedLines    []Line `json:"added_lines,omitempty"`
+	ResolvedLines []Line `json:"resolved_lines,omitempty"`
 }
 
 func (d Delta) String() string {
@@ -127,6 +134,7 @@ type Judgement struct {
 	Regressed      bool
 	VersionDrift   *Drift
 	PrototypeDrift *Drift
+	EnvDrift       *Drift
 }
 
 // Judge compares each pair in status with old. A pair absent from old
@@ -138,6 +146,9 @@ func Judge(old, now Baseline, status map[string]PairStatus) Judgement {
 	}
 	if old.PrototypeCommit != "" && now.PrototypeCommit != "" && old.PrototypeCommit != now.PrototypeCommit {
 		j.PrototypeDrift = &Drift{old.PrototypeCommit, now.PrototypeCommit}
+	}
+	if old.Env != "" && now.Env != "" && old.Env != now.Env {
+		j.EnvDrift = &Drift{old.Env, now.Env}
 	}
 	for id, s := range status {
 		before, ok := old.Pairs[id]
@@ -151,6 +162,12 @@ func Judge(old, now Baseline, status map[string]PairStatus) Judgement {
 		j.Regressed = j.Regressed || d.Verdict == VerdictRegressed || s.DataMismatch
 	}
 	return j
+}
+
+func changedValue(l Line, before []Line) bool {
+	return l.Value != "" && slices.ContainsFunc(before, func(b Line) bool {
+		return b.Class == ClassMismatch && b.Element == l.Element && b.Context == l.Context && b.Property == l.Property && b.Value != "" && b.Value != l.Value
+	})
 }
 
 func (l Line) units() int { return max(1, l.MissingUnits) }
@@ -190,36 +207,55 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 		}
 		return m
 	}
-	was, now := count(before.Lines), count(after.Lines)
-	added, resolved := map[site]int{}, map[site]int{}
+	was, now := count(before.Lines), map[Line]int{}
+	for l, n := range count(after.Lines) {
+		if bare := (Line{Class: l.Class, Element: l.Element, Property: l.Property, Context: l.Context}); l.Value != "" && was[l] == 0 && was[bare] > 0 {
+			l = bare
+		}
+		now[l] += n
+	}
+	added, resolved := map[site][]Line{}, map[site][]Line{}
 	regression := false
 	for l, n := range now {
 		s := site{l.Element, l.Context}
 		if l.Class == ClassMismatch {
-			added[s] += max(0, n-was[l])
-			if n > was[l] && missingUnits[s] == 0 {
+			for range max(0, n-was[l]) {
+				added[s] = append(added[s], l)
+			}
+			if n > was[l] && (missingUnits[s] == 0 || changedValue(l, before.Lines)) {
 				regression = true
 			}
 		} else if n > was[l] {
-			d.Added += n - was[l]
+			for range n - was[l] {
+				d.AddedLines = append(d.AddedLines, l)
+			}
 			regression = true
 		}
 	}
 	for l, n := range was {
 		if l.Class == ClassMissing {
-			resolved[site{l.Element, l.Context}] += l.units() * max(0, n-now[l])
+			s := site{l.Element, l.Context}
+			for range l.units() * max(0, n-now[l]) {
+				resolved[s] = append(resolved[s], l)
+			}
 		} else {
-			d.Resolved += max(0, n-now[l])
+			for range max(0, n-now[l]) {
+				d.ResolvedLines = append(d.ResolvedLines, l)
+			}
 		}
 	}
 	newlyMeasured := false
-	for s, n := range added {
-		d.Added += n - converted[s]
-		newlyMeasured = newlyMeasured || missingUnits[s] > 0 && n > converted[s]
+	for s, ls := range added {
+		slices.SortFunc(ls, compareLine)
+		d.AddedLines = append(d.AddedLines, ls[:max(0, len(ls)-converted[s])]...)
+		newlyMeasured = newlyMeasured || missingUnits[s] > 0 && len(ls) > converted[s]
 	}
-	for s, n := range resolved {
-		d.Resolved += max(0, n-converted[s])
+	for s, ls := range resolved {
+		d.ResolvedLines = append(d.ResolvedLines, ls[:max(0, len(ls)-converted[s])]...)
 	}
+	slices.SortFunc(d.AddedLines, compareLine)
+	slices.SortFunc(d.ResolvedLines, compareLine)
+	d.Added, d.Resolved = len(d.AddedLines), len(d.ResolvedLines)
 	switch {
 	case clean:
 		d.Verdict = VerdictPass
