@@ -51,6 +51,45 @@ func TestJudge(t *testing.T) {
 	}
 }
 
+func TestJudge_value(t *testing.T) {
+	pad := func(value string) baseline.Line {
+		return baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "padding-top", Context: "default@800", Value: value}
+	}
+	box := func(value string) baseline.Line {
+		return baseline.Line{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800", Value: value}
+	}
+	tests := []struct {
+		name          string
+		before, after []baseline.Line
+		want          baseline.Verdict
+	}{
+		{"style value changes", []baseline.Line{pad("12px")}, []baseline.Line{pad("16px")}, baseline.VerdictRegressed},
+		{"style value holds", []baseline.Line{pad("12px")}, []baseline.Line{pad("12px")}, baseline.VerdictStalled},
+		{"old line matches any value", []baseline.Line{pad("")}, []baseline.Line{pad("16px")}, baseline.VerdictStalled},
+		{"old line does not hide a second line", []baseline.Line{pad("")}, []baseline.Line{pad("16px"), pad("20px")}, baseline.VerdictRegressed},
+		{"style value changes beside a missing line", []baseline.Line{{Class: baseline.ClassMissing, Element: "btn", Context: "default@800"}, pad("12px")}, []baseline.Line{pad("16px")}, baseline.VerdictRegressed},
+		{"box value is not recorded", []baseline.Line{box("")}, []baseline.Line{box("")}, baseline.VerdictStalled},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if d := judgePair(tt.before, tt.after, false); d.Verdict != tt.want {
+				t.Errorf("Judge = %s (%s), want %s", d.Verdict, d, tt.want)
+			}
+		})
+	}
+
+	t.Run("Lines carries the app value on style properties only", func(t *testing.T) {
+		res := compare.Result{Mismatches: []compare.Mismatch{
+			{Element: "btn", State: "default", Width: 800, Property: compare.PropPaddingTop, App: "16px", Prototype: "10px"},
+			{Element: "btn", State: "default", Width: 800, Property: compare.PropWidth, App: "90px", Prototype: "80px"},
+		}}
+		want := []baseline.Line{pad("16px"), box("")}
+		if diff := cmp.Diff(want, baseline.Lines(baseline.Cell{State: "default", Width: 800}, res)); diff != "" {
+			t.Errorf("Lines (-want +got):\n%s", diff)
+		}
+	})
+}
+
 func TestJudge_missingUnits(t *testing.T) {
 	glyph := baseline.Line{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800", Instance: "tbl", MissingUnits: 8}
 	wide := func(property string) baseline.Line {
