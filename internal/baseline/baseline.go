@@ -116,7 +116,7 @@ type Delta struct {
 	Resolved     int     `json:"resolved"`
 	Verdict      Verdict `json:"verdict"`
 
-	NewlyMeasured int `json:"newly_measured"`
+	NewlyMeasured int `json:"newly_measured,omitempty"`
 
 	AddedLines         []Line `json:"added_lines,omitempty"`
 	ResolvedLines      []Line `json:"resolved_lines,omitempty"`
@@ -197,7 +197,7 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 	for _, m := range before.Measured {
 		seenBefore[site{m.Element, m.Context}] = true
 	}
-	legacy := len(before.Measured) == 0
+	noMeasuredRecord := len(before.Measured) == 0
 	mismatchBefore, mismatchAfter := map[site]int{}, map[site]int{}
 	for _, l := range before.Lines {
 		s := site{l.Element, l.Context}
@@ -242,7 +242,7 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 	regression := false
 	for l, n := range now {
 		s := site{l.Element, l.Context}
-		if l.Class == ClassMismatch && !legacy && !seenBefore[s] {
+		if l.Class == ClassMismatch && !noMeasuredRecord && !seenBefore[s] {
 			for range n {
 				d.NewlyMeasuredLines = append(d.NewlyMeasuredLines, l)
 			}
@@ -272,11 +272,11 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 			}
 		}
 	}
-	newlyMeasured := false
+	convertedWithExtra := false
 	for s, ls := range added {
 		slices.SortFunc(ls, compareLine)
 		d.AddedLines = append(d.AddedLines, ls[:max(0, len(ls)-converted[s])]...)
-		newlyMeasured = newlyMeasured || missingUnits[s] > 0 && len(ls) > converted[s]
+		convertedWithExtra = convertedWithExtra ||missingUnits[s] > 0 && len(ls) > converted[s]
 	}
 	for s, ls := range resolved {
 		d.ResolvedLines = append(d.ResolvedLines, ls[:max(0, len(ls)-converted[s])]...)
@@ -291,7 +291,7 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 		d.Verdict = VerdictPass
 	case regression:
 		d.Verdict = VerdictRegressed
-	case d.After < d.Before || d.CausesNow < d.CausesBefore || d.Resolved > 0 || newlyMeasured:
+	case d.After < d.Before || d.CausesNow < d.CausesBefore || d.Resolved > 0 || convertedWithExtra:
 		d.Verdict = VerdictProgress
 	default:
 		d.Verdict = VerdictStalled

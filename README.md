@@ -87,7 +87,7 @@ record values.
 A baseline also records which elements it measured in each cell. A mismatch at an element and cell the
 baseline never measured, such as a new mapping's first lines, is newly measured: the verdict line adds
 `, newly measured N`, `--json` lists the lines as `newly_measured_lines`, and they never judge as
-`regressed`. A baseline written before this change has no record, so rewrite it once.
+`regressed`. A baseline written without that record judges every site as measured, so rewrite it with `--write-baseline` once to get the bucket.
 
 To gate CI on an app that still has known mismatches, add `--fail-on-regression`. Then `check`
 exits 1 only when a pair regressed, a pair shows a data-mismatch, or a pair with no entry in the
