@@ -1,13 +1,17 @@
 package browser_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -239,4 +243,60 @@ func TestChromium_Measure(t *testing.T) {
 			t.Errorf("Unmapped (-want +got):\n%s", diff)
 		}
 	})
+}
+
+func TestChromium_Env_native(t *testing.T) {
+	c := &browser.Chromium{}
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	got, err := c.Env()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prefix := "native:" + runtime.GOOS + "/"; !strings.HasPrefix(got, prefix) {
+		t.Errorf("Env() = %q, want prefix %q", got, prefix)
+	}
+}
+
+func TestChromium_Docker(t *testing.T) {
+	if err := exec.Command("docker", "info").Run(); err != nil {
+		t.Skip("docker is not available")
+	}
+	c := &browser.Chromium{Docker: true}
+	closed := false
+	t.Cleanup(func() {
+		if !closed {
+			if err := c.Close(); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	got, err := c.Measure(context.Background(), browser.Target{URL: serve(t), Width: 800, Selectors: map[string]string{"card": "#card"}, App: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if width := got.Nodes["card"].Props[compare.PropWidth]; width != "108px" {
+		t.Errorf("card width = %q, want 108px", width)
+	}
+	env, err := c.Env()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(env, "docker:") {
+		t.Errorf("Env() = %q, want docker: prefix", env)
+	}
+	closed = true
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("docker", "ps", "-q", "--filter", "ancestor=mcr.microsoft.com/playwright:v"+strings.TrimPrefix(env, "docker:")+"-noble").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bytes.TrimSpace(out)) != 0 {
+		t.Errorf("containers still running after Close: %s", out)
+	}
 }

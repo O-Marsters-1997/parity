@@ -8,8 +8,15 @@ stdout '^   map '
 exec parity --version
 stdout 'dev \(none, unknown\)'
 
+! exec parity check --browser firefox
+stderr 'unknown --browser'
+
 exec parity check --help
+stdout '--browser'
 stdout '--app-url'
 
 exec parity shots --help
 stdout '--app-url'
+
+-- design/manifest.toml --
+[parity]

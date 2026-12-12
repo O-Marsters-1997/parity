@@ -156,9 +156,8 @@ func shotsRelativeRoot(t *testing.T) {
 	if len(s.targets) != 2 {
 		t.Fatalf("shots = %d, want 2", len(s.targets))
 	}
-	want := "file://" + filepath.Join(root, "design", "prototype", "rail.html")
-	if got := s.targets[1].URL; got != want {
-		t.Errorf("prototype URL = %q, want %q", got, want)
+	if got := s.targets[1].URL; !strings.HasPrefix(got, "http://127.0.0.1:") || !strings.HasSuffix(got, "/rail.html") {
+		t.Errorf("prototype URL = %q, want loopback http .../rail.html", got)
 	}
 }
 
@@ -177,7 +176,7 @@ func shotsTargets(t *testing.T) {
 	if !app.App || app.Fixture == nil || app.Width != 1440 || app.URL != srv.URL+"/r" {
 		t.Errorf("app target = %+v", app)
 	}
-	if proto.App || proto.Fixture != nil || !strings.HasPrefix(proto.URL, "file://") {
+	if proto.App || proto.Fixture != nil || !strings.HasPrefix(proto.URL, "http://127.0.0.1:") {
 		t.Errorf("prototype target = %+v", proto)
 	}
 }
@@ -372,5 +371,20 @@ func TestMap(t *testing.T) {
 	want := []manifest.Element{{Name: "RailItem", Prototype: ".rail-item", App: `[data-component="RailItem"]`}}
 	if diff := cmp.Diff(want, mf.Pairs[0].Elements); diff != "" {
 		t.Errorf("elements (-want +got):\n%s", diff)
+	}
+}
+
+func TestBrowserFlag(t *testing.T) {
+	root := writeRepo(t, "[parity]\n")
+	for _, cmd := range []string{"check", "shots", "map"} {
+		t.Run(cmd, func(t *testing.T) {
+			args := []string{"--root", root, "--browser", "firefox"}
+			if cmd == "map" {
+				args = append(args, "--pair", "x")
+			}
+			if code, _ := runCmd(t, &fakeMeasurer{}, nil, cmd, args...); code != check.ExitSetup {
+				t.Errorf("%s --browser firefox exit = %d, want %d", cmd, code, check.ExitSetup)
+			}
+		})
 	}
 }
