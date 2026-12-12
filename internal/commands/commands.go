@@ -59,9 +59,19 @@ func Router(m check.Measurer, s check.Shooter) []*cli.Command {
 			if err := useBrowser(cmd, m, s); err != nil {
 				return cli.Exit(err.Error(), check.ExitSetup)
 			}
+			var env string
+			for _, b := range []any{m, s} {
+				if c, ok := b.(*browser.Chromium); ok {
+					if env, err = c.Env(); err != nil {
+						return cli.Exit(err.Error(), check.ExitSetup)
+					}
+					break
+				}
+			}
 			code, err := check.Run(ctx, check.Options{
 				Summary:          cmd.Bool("summary"),
 				Version:          cmd.Root().Version,
+				Env:              env,
 				Baseline:         cmd.String("baseline"),
 				WriteBaseline:    cmd.String("write-baseline"),
 				FailOnRegression: cmd.Bool("fail-on-regression"),

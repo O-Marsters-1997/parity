@@ -61,7 +61,7 @@ func (r *report) writeJSON(exit int) error {
 		}
 		var reason baseline.Reason
 		if s.failed {
-			reason = baseline.Classify(s.data, s.unserved, s.noBaseline, s.delta, r.protoDrift)
+			reason = baseline.Classify(s.data, s.unserved, s.noBaseline, s.delta, r.protoDrift, r.envDrift)
 		}
 		rep.Pairs[i] = PairReport{
 			ID:     s.id,
