@@ -205,15 +205,14 @@ func MeasureDefault(ctx context.Context, o Options) (app, proto compare.Snapshot
 }
 
 type report struct {
-	o         Options
-	failed    bool
-	regressed bool
-	seen      map[string]bool
-	data      []string
-	warnings  []string
-	pairs     []*pairStats
-	cur       *pairStats
-	old       *baseline.Baseline
+	o        Options
+	failed   bool
+	seen     map[string]bool
+	data     []string
+	warnings []string
+	pairs    []*pairStats
+	cur      *pairStats
+	old      *baseline.Baseline
 
 	protoHead  string
 	protoDirty bool
@@ -227,7 +226,6 @@ type pairStats struct {
 	found                                                              []compare.Mismatch
 	keys                                                               []baseline.Line
 	failed                                                             bool
-	delta                                                              *baseline.Delta
 }
 
 func (r *report) pair(ctx context.Context, pg page) error {
@@ -465,42 +463,53 @@ func (s *pairStats) summary() []string {
 }
 
 func (r *report) finish() (int, error) {
-	var lines []string
-	for _, s := range r.pairs {
-		lines = append(lines, s.lines()...)
+	if r.o.WriteBaseline != "" {
+		if err := baseline.Write(r.o.WriteBaseline, r.snapshot()); err != nil {
+			return ExitSetup, err
+		}
 	}
-	out := slices.Concat(r.data, lines, r.warnings)
+	j := r.judge()
+	code := r.exit(j)
+	render := r.writeText
+	if r.o.JSON {
+		render = func(w io.Writer, j *baseline.Judgement) error { return r.writeJSON(w, code, j) }
+	}
+	if err := render(r.o.Out, j); err != nil {
+		return ExitSetup, err
+	}
+	return code, nil
+}
+
+func (r *report) exit(j *baseline.Judgement) int {
+	failed := r.failed
+	if r.o.FailOnRegression {
+		failed = j != nil && j.Regressed
+	}
+	if failed {
+		return ExitMismatch
+	}
+	return ExitPass
+}
+
+func (r *report) writeText(w io.Writer, j *baseline.Judgement) error {
+	var out []string
 	if r.o.Summary {
-		out = nil
 		for _, s := range r.pairs {
 			out = append(out, s.summary()...)
 		}
-	}
-	verdicts, err := r.baselineLines()
-	if err != nil {
-		return ExitSetup, err
-	}
-	failed := r.failed
-	if r.o.FailOnRegression {
-		failed = r.regressed
-	}
-	code := ExitPass
-	if failed {
-		code = ExitMismatch
-	}
-	if r.o.JSON {
-		if err := r.writeJSON(code); err != nil {
-			return ExitSetup, err
+	} else {
+		out = slices.Clone(r.data)
+		for _, s := range r.pairs {
+			out = append(out, s.lines()...)
 		}
-		return code, nil
+		out = append(out, r.warnings...)
 	}
-	out = append(out, verdicts...)
-	for _, l := range out {
-		if _, err := fmt.Fprintln(r.o.Out, l); err != nil {
-			return ExitSetup, fmt.Errorf("write report: %w", err)
+	for _, l := range slices.Concat(out, r.verdictLines(j)) {
+		if _, err := fmt.Fprintln(w, l); err != nil {
+			return fmt.Errorf("write report: %w", err)
 		}
 	}
-	return code, nil
+	return nil
 }
 
 func withQuery(base, query string) string {
