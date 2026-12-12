@@ -7,3 +7,12 @@ stdout '^   map '
 
 exec parity --version
 stdout 'dev \(none, unknown\)'
+
+! exec parity check --browser firefox
+stderr 'unknown --browser'
+
+exec parity check --help
+stdout '--browser'
+
+-- design/manifest.toml --
+[parity]

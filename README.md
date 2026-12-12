@@ -76,6 +76,11 @@ For tools, add `--json`. `check` then prints one JSON object in place of the tex
 the exit code and, for each pair, its counts, causes and lines, plus its verdict when a baseline
 was given. A `context differs` line counts under `context_differs`, never under `missing`. The exit code is the same either way.
 
+`check`, `shots` and `map` take `--browser native` (the default) or `--browser docker`. Docker mode
+starts `mcr.microsoft.com/playwright:v<driver>-noble`, measures in it and removes it on exit, so a
+baseline written on a Mac matches CI. The tag is the Playwright driver version built into the
+binary. The prototype is served over loopback HTTP in both modes. Any other `--browser` value exits 2.
+
 The other commands:
 
 | Command            | Does                                                                         |
