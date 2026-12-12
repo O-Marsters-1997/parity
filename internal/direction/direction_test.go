@@ -104,6 +104,20 @@ func TestPairs(t *testing.T) {
 	}
 }
 
+func TestPairsVariantElement(t *testing.T) {
+	r := setup(t)
+	write(t, filepath.Join(r.proto, "style.css"), ".card {\n}\n.card.big {\n}\n")
+	m := testManifest()
+	m.Pairs[0].Elements = []manifest.Element{{Name: "big", App: `[data-component="card"]`, Prototype: ".card.big", Class: "card"}}
+	got, err := direction.Pairs(context.Background(), r.root, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"style.css"}; !slices.Equal(got[0].PrototypeFiles, want) {
+		t.Errorf("PrototypeFiles = %v, want %v", got[0].PrototypeFiles, want)
+	}
+}
+
 func TestPairsUncommittedPrototype(t *testing.T) {
 	r := setup(t)
 	write(t, filepath.Join(r.proto, "style.css"), ".card {\n  x: y;\n}\n")
