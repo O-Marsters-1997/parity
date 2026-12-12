@@ -37,6 +37,7 @@ func TestRun_json(t *testing.T) {
 		Counts:   check.Counts{Mismatches: 1},
 		Lines:    []baseline.Line{{Class: baseline.ClassMismatch, Element: "btn", Property: "width", Context: "default@800"}},
 		Baseline: &baseline.Delta{Before: 1, After: 1, CausesBefore: 1, CausesNow: 1, Verdict: baseline.VerdictStalled},
+		Reason:   baseline.ReasonRegressed,
 	}}}
 	if diff := cmp.Diff(want, got, cmpopts.IgnoreFields(check.PairReport{}, "Causes")); diff != "" {
 		t.Errorf("Run JSON report mismatch (-want +got):\n%s", diff)
