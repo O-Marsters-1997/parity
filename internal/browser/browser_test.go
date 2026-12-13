@@ -251,6 +251,32 @@ func TestChromium_Measure(t *testing.T) {
 		}
 	})
 
+	t.Run("border is read from a side that draws one", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "p.html")
+		html := `<!doctype html><body style="margin:0;color:rgb(0 0 255)">
+<b class="under" style="display:block;height:20px;border-bottom:2px solid rgb(255 0 0)">u</b>
+<b class="bare" style="display:block;height:20px">b</b></body>`
+		if err := os.WriteFile(file, []byte(html), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		got, err := c.Measure(context.Background(), browser.Target{URL: "file://" + file, Width: 800,
+			Selectors: map[string]string{"under": ".under", "bare": ".bare"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]map[compare.Property]string{
+			"under": {compare.PropBorderColor: "oklch(0.6280 0.2577 29.23 / 1.000)", compare.PropBorderWidth: "2px"},
+			"bare":  {compare.PropBorderColor: "none", compare.PropBorderWidth: "0px"},
+		}
+		for name, props := range want {
+			for prop, v := range props {
+				if g := got.Nodes[name].Props[prop]; g != v {
+					t.Errorf("%s %s = %q, want %q", name, prop, g, v)
+				}
+			}
+		}
+	})
+
 	t.Run("an element a person cannot see is not found", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "p.html")
 		html := `<!doctype html><style>

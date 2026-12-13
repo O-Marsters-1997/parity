@@ -9,7 +9,6 @@ async (args) => {
     await frame();
   }
   const colourProps = new Set(["color", "background-color", "border-color"]);
-  const cssName = { "border-color": "border-top-color", "border-width": "border-top-width" };
   const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 
   const fmt = (L, C, H, A) => {
@@ -101,9 +100,16 @@ async (args) => {
     const out = {
       top: box.top + scrollY, left: box.left + scrollX, width: box.width, height: box.height,
     };
+    const side = ["top", "right", "bottom", "left"].find((s) =>
+      !["none", "hidden"].includes(cs.getPropertyValue(`border-${s}-style`)) && parseFloat(cs.getPropertyValue(`border-${s}-width`)) > 0);
     for (const p of props) {
       if (p in out) { out[p] = `${out[p]}px`; continue; }
-      const v = cs.getPropertyValue(cssName[p] ?? p);
+      if (p === "border-color" || p === "border-width") {
+        const v = side ? cs.getPropertyValue(`border-${side}-${p.slice(7)}`) : "";
+        out[p] = p === "border-width" ? v || "0px" : v ? normColour(v) : "none";
+        continue;
+      }
+      const v = cs.getPropertyValue(p);
       out[p] = colourProps.has(p) ? normColour(v) : v;
     }
     const chain = mappedAncestors(el);
