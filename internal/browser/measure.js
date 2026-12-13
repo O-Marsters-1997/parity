@@ -9,7 +9,6 @@ async (args) => {
     await frame();
   }
   const colourProps = new Set(["color", "background-color", "border-color"]);
-  const cssName = { "border-color": "border-top-color", "border-width": "border-top-width" };
   const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 
   const fmt = (L, C, H, A) => {
@@ -46,19 +45,28 @@ async (args) => {
     return fromRGB(d[0], d[1], d[2], d[3] / 255);
   };
 
+  const insideClosedDetails = (e) => {
+    for (let d = e.parentElement?.closest("details:not([open])"); d; d = d.parentElement?.closest("details:not([open])")) {
+      if (!d.querySelector(":scope > summary")?.contains(e)) return true;
+    }
+    return false;
+  };
   const rendered = (e) => {
     const r = e.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true });
+    return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true }) &&
+      !insideClosedDetails(e) && !clippedOut(r, e.parentElement);
   };
   const clips = (v) => v === "hidden" || v === "clip";
-  const clippedOut = (r, el) => {
+  const scrolls = (v) => v === "auto" || v === "scroll";
+  const clippedOut = (rect, el) => {
+    let { left, right, top, bottom } = rect;
     for (let a = el; a && a !== document.body; a = a.parentElement) {
       const cs = getComputedStyle(a);
-      const x = clips(cs.overflowX), y = clips(cs.overflowY);
-      if (!x && !y) continue;
       const b = a.getBoundingClientRect();
-      if (x && (r.right <= b.left || r.left >= b.right)) return true;
-      if (y && (r.bottom <= b.top || r.top >= b.bottom)) return true;
+      if (scrolls(cs.overflowX)) ({ left, right } = b);
+      if (scrolls(cs.overflowY)) ({ top, bottom } = b);
+      if (clips(cs.overflowX) && (right <= b.left || left >= b.right)) return true;
+      if (clips(cs.overflowY) && (bottom <= b.top || top >= b.bottom)) return true;
     }
     return false;
   };
@@ -92,9 +100,16 @@ async (args) => {
     const out = {
       top: box.top + scrollY, left: box.left + scrollX, width: box.width, height: box.height,
     };
+    const side = ["top", "right", "bottom", "left"].find((s) =>
+      !["none", "hidden"].includes(cs.getPropertyValue(`border-${s}-style`)) && parseFloat(cs.getPropertyValue(`border-${s}-width`)) > 0);
     for (const p of props) {
       if (p in out) { out[p] = `${out[p]}px`; continue; }
-      const v = cs.getPropertyValue(cssName[p] ?? p);
+      if (p === "border-color" || p === "border-width") {
+        const v = side ? cs.getPropertyValue(`border-${side}-${p.slice(7)}`) : "";
+        out[p] = p === "border-width" ? v || "0px" : v ? normColour(v) : "none";
+        continue;
+      }
+      const v = cs.getPropertyValue(p);
       out[p] = colourProps.has(p) ? normColour(v) : v;
     }
     const chain = mappedAncestors(el);
@@ -115,7 +130,7 @@ async (args) => {
   const add = (selector, e) => unmapped.push({ selector, text: e.textContent.trim() });
   if (app) {
     document.querySelectorAll("[data-component]").forEach((e) => {
-      if (!matched.has(e)) add(`[data-component="${e.getAttribute("data-component")}"]`, e);
+      if (!matched.has(e) && rendered(e)) add(`[data-component="${e.getAttribute("data-component")}"]`, e);
     });
   } else {
     const ruled = new Set();
@@ -129,7 +144,7 @@ async (args) => {
       try { walk(sheet.cssRules); } catch (e) { if (e.name !== "SecurityError") throw e; }
     }
     document.querySelectorAll("[class]").forEach((e) => {
-      if (matched.has(e)) return;
+      if (matched.has(e) || !rendered(e)) return;
       e.classList.forEach((c) => { if (ruled.has(c)) add(`.${c}`, e); });
     });
   }

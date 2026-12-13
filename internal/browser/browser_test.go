@@ -35,6 +35,7 @@ const page = `<!doctype html>
 <div class="card" data-component="Card" id="card">hi</div>
 <div class="loose" data-component="Loose" id="loose">x</div>
 <div class="plain">y</div>
+<div class="loose" data-component="Hidden" style="display:none">z</div>
 <script>
   if (localStorage.getItem("theme") === "dark") document.getElementById("card").style.display = "block";
   document.getElementById("card").addEventListener("click", (e) => e.currentTarget.classList.add("open"));
@@ -247,6 +248,58 @@ func TestChromium_Measure(t *testing.T) {
 		}
 		if got.Text != "Alpha beta" {
 			t.Errorf("Text = %q, want only the rendered text", got.Text)
+		}
+	})
+
+	t.Run("border is read from a side that draws one", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "p.html")
+		html := `<!doctype html><body style="margin:0;color:rgb(0 0 255)">
+<b class="under" style="display:block;height:20px;border-bottom:2px solid rgb(255 0 0)">u</b>
+<b class="bare" style="display:block;height:20px">b</b></body>`
+		if err := os.WriteFile(file, []byte(html), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		got, err := c.Measure(context.Background(), browser.Target{URL: "file://" + file, Width: 800,
+			Selectors: map[string]string{"under": ".under", "bare": ".bare"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]map[compare.Property]string{
+			"under": {compare.PropBorderColor: "oklch(0.6280 0.2577 29.23 / 1.000)", compare.PropBorderWidth: "2px"},
+			"bare":  {compare.PropBorderColor: "none", compare.PropBorderWidth: "0px"},
+		}
+		for name, props := range want {
+			for prop, v := range props {
+				if g := got.Nodes[name].Props[prop]; g != v {
+					t.Errorf("%s %s = %q, want %q", name, prop, g, v)
+				}
+			}
+		}
+	})
+
+	t.Run("an element a person cannot see is not found", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "p.html")
+		html := `<!doctype html><style>
+.anim::details-content { content-visibility: visible; height: 0; overflow: hidden }
+b { display: block; height: 20px }
+</style><body style="margin:0">
+<div style="display:grid;grid-template-rows:0fr"><div style="overflow:hidden"><b class="folded">f</b></div></div>
+<details><summary class="head">h</summary><b class="shut" style="position:absolute">s</b></details>
+<details class="anim"><summary>a</summary><b class="animated">a</b></details>
+<div style="height:40px;overflow:auto"><b class="scrolled" style="margin-top:200px">c</b></div>
+<div style="height:40px;overflow:hidden"><div style="height:40px;overflow:auto"><b class="panelled" style="margin-top:200px">p</b></div></div></body>`
+		if err := os.WriteFile(file, []byte(html), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sel := map[string]string{"folded": ".folded", "shut": ".shut", "animated": ".animated", "head": ".head", "scrolled": ".scrolled", "panelled": ".panelled"}
+		got, err := c.Measure(context.Background(), browser.Target{URL: "file://" + file, Width: 800, Selectors: sel})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, want := range map[string]bool{"folded": false, "shut": false, "animated": false, "head": true, "scrolled": true, "panelled": true} {
+			if got.Nodes[name].Found != want {
+				t.Errorf("%s Found = %v, want %v: clipped-out and closed-details content is unseen, a scroll box's is", name, got.Nodes[name].Found, want)
+			}
 		}
 	})
 
