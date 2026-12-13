@@ -250,6 +250,25 @@ func TestChromium_Measure(t *testing.T) {
 		}
 	})
 
+	t.Run("text is what a person can see", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "p.html")
+		html := `<!doctype html><body style="margin:0">
+<div style="display:grid;grid-template-rows:0fr"><div style="overflow:hidden"><p>folded words</p></div></div>
+<div style="height:0;overflow:clip">clipped words</div>
+<div style="height:40px;overflow:auto"><p style="margin:0">scrolled</p><p style="margin:200px 0 0">below</p></div>
+<p>shown</p></body>`
+		if err := os.WriteFile(file, []byte(html), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		got, err := c.Measure(context.Background(), browser.Target{URL: "file://" + file, Width: 800, Selectors: map[string]string{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "scrolled below shown"; got.Text != want {
+			t.Errorf("Text = %q, want %q: text clipped out of an overflow box is not seen, a scroll box's is", got.Text, want)
+		}
+	})
+
 	t.Run("waits for finite transitions, not infinite animations", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "p.html")
 		html := `<!doctype html><style>

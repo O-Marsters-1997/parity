@@ -15,7 +15,7 @@ Glossary of the terms this project uses. Add an entry when a word acquires a spe
 | context-differs | Instances of a mapped element that match by box but sit under differently named contexts on each side. Counted apart from missing. |
 | unmapped | A class on one side with no element mapping. It fails the check only when listed in `required`. |
 | unserved | An `/api/*` URL the app requested that the fixture did not answer. |
-| data-mismatch | The two sides render different text, so they show different data and the other lines can't be trusted. |
+| data-mismatch | The two sides show different visible text, so they show different data and the other lines can't be trusted. Text clipped out of an `overflow: hidden` or `clip` box, such as a collapsed fold, is not visible; text scrolled out of a scroll box is. |
 | cause | A group of mismatch lines traced to one root difference, so one fix clears them all. |
 | region | The outermost mapped ancestor of an element (the element itself when it has none). `--summary` counts lines and judges a verdict per region. |
 | baseline | A JSON file of a run's lines and causes, written by `--write-baseline`. |
