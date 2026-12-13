@@ -1,0 +1,15 @@
+stacking = true
+deny     = ["go.mod", "go.sum"]
+
+[[checks.all_of]]
+success = "test (ubuntu-latest)"
+[[checks.all_of]]
+success = "test (macos-latest)"
+[[checks.all_of]]
+success = "lint"
+[[checks.all_of]]
+success = "build (ubuntu-latest)"
+[[checks.all_of]]
+success = "build (macos-latest)"
+[[checks.all_of]]
+success = "tidy"
