@@ -46,9 +46,16 @@ async (args) => {
     return fromRGB(d[0], d[1], d[2], d[3] / 255);
   };
 
+  const insideClosedDetails = (e) => {
+    for (let d = e.parentElement?.closest("details:not([open])"); d; d = d.parentElement?.closest("details:not([open])")) {
+      if (!d.querySelector(":scope > summary")?.contains(e)) return true;
+    }
+    return false;
+  };
   const rendered = (e) => {
     const r = e.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true });
+    return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true }) &&
+      !insideClosedDetails(e) && !clippedOut(r, e.parentElement);
   };
   const clips = (v) => v === "hidden" || v === "clip";
   const clippedOut = (r, el) => {

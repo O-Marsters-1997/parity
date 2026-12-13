@@ -250,6 +250,31 @@ func TestChromium_Measure(t *testing.T) {
 		}
 	})
 
+	t.Run("an element a person cannot see is not found", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "p.html")
+		html := `<!doctype html><style>
+.anim::details-content { content-visibility: visible; height: 0; overflow: hidden }
+b { display: block; height: 20px }
+</style><body style="margin:0">
+<div style="display:grid;grid-template-rows:0fr"><div style="overflow:hidden"><b class="folded">f</b></div></div>
+<details><summary class="head">h</summary><b class="shut" style="position:absolute">s</b></details>
+<details class="anim"><summary>a</summary><b class="animated">a</b></details>
+<div style="height:40px;overflow:auto"><b class="scrolled" style="margin-top:200px">c</b></div></body>`
+		if err := os.WriteFile(file, []byte(html), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sel := map[string]string{"folded": ".folded", "shut": ".shut", "animated": ".animated", "head": ".head", "scrolled": ".scrolled"}
+		got, err := c.Measure(context.Background(), browser.Target{URL: "file://" + file, Width: 800, Selectors: sel})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, want := range map[string]bool{"folded": false, "shut": false, "animated": false, "head": true, "scrolled": true} {
+			if got.Nodes[name].Found != want {
+				t.Errorf("%s Found = %v, want %v: clipped-out and closed-details content is unseen, a scroll box's is", name, got.Nodes[name].Found, want)
+			}
+		}
+	})
+
 	t.Run("text is what a person can see", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "p.html")
 		html := `<!doctype html><body style="margin:0">
