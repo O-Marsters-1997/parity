@@ -30,6 +30,8 @@ const (
 	ClassNotice   Class = "notice"
 )
 
+const EveryState = "every state"
+
 // Line is one difference in a pair. MissingUnits is how many elements a
 // missing line stands for; the JSON key stays "prototype" so older baseline
 // files load.
@@ -220,12 +222,14 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 	}
 	noMeasuredRecord := len(before.Measured) == 0
 	mismatchBefore, mismatchAfter := map[site]int{}, map[site]int{}
+	missingBefore := map[string]bool{}
 	for _, l := range before.Lines {
 		s := site{l.Element, l.Context}
 		seenBefore[s] = true
 		switch l.Class {
 		case ClassMissing:
 			missingUnits[s] += l.units()
+			missingBefore[l.Element] = true
 		case ClassMismatch:
 			mismatchBefore[s]++
 		case ClassContext, ClassUnmapped, ClassUnserved, ClassNotice:
@@ -248,6 +252,12 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 				continue
 			}
 			l.Instance = ""
+			if l.Class == ClassMissing {
+				units := l.units()
+				l.MissingUnits = 0
+				m[l] += units
+				continue
+			}
 			m[l]++
 		}
 		return m
@@ -274,6 +284,8 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 			if n > was[l] && (missingUnits[s] == 0 || changedValue(l, before.Lines)) {
 				regression = true
 			}
+		} else if l.Class == ClassMissing && l.Context == EveryState && missingBefore[l.Element] {
+			continue
 		} else if n > was[l] {
 			for range n - was[l] {
 				d.AddedLines = append(d.AddedLines, l)
@@ -284,7 +296,7 @@ func compareLines(before, after PairBaseline, clean bool) Delta {
 	for l, n := range was {
 		if l.Class == ClassMissing {
 			s := site{l.Element, l.Context}
-			for range l.units() * max(0, n-now[l]) {
+			for range max(0, n-now[l]) {
 				resolved[s] = append(resolved[s], l)
 			}
 		} else {

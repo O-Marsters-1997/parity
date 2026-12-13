@@ -11,7 +11,7 @@ Glossary of the terms this project uses. Add an entry when a word acquires a spe
 | cell | One state at one width within a pair (`default@1280`). `parity` loads each side once per cell and compares every element in that load. |
 | fixture | A pair's command whose JSON stdout `parity` serves to the app's `/api/*` requests, so both sides show the same data. |
 | mismatch | A mapped element whose measured property (layout, spacing, type, colour) differs between the two sides. |
-| missing | A mapped element that one side does not render. An element clipped out of an `overflow: hidden` or `clip` box, or inside a closed `<details>` outside its summary, is not rendered; one scrolled out of a scroll box is. |
+| missing | A mapped element that one side does not render. An element clipped out of an `overflow: hidden` or `clip` box, or inside a closed `<details>` outside its summary, is not rendered; one scrolled out of a scroll box is. An element neither side renders in a state is not missing there; one neither side renders in any state is reported once as `missing <name> [every state]`. |
 | context-differs | Instances of a mapped element that match by box but sit under differently named contexts on each side. Counted apart from missing. |
 | unmapped | A class on one side with no element mapping. It fails the check only when listed in `required`. |
 | unserved | An `/api/*` URL the app requested that the fixture did not answer. |

@@ -283,6 +283,7 @@ func (r *report) pair(ctx context.Context, pg page) error {
 
 	runs := 0
 	staleCount := map[manifest.KnownDiff]int{}
+	absentCount := map[string]int{}
 	for st, w := range cells(p, settings.Widths, r.o.Width) {
 		appT, protoT := pg.targets(st, w)
 		results := make([]compare.Result, max(1, r.o.Repeat))
@@ -333,6 +334,15 @@ func (r *report) pair(ctx context.Context, pg page) error {
 		}
 		for _, k := range res.Stale {
 			staleCount[k]++
+		}
+		for _, name := range res.Absent {
+			absentCount[name]++
+		}
+	}
+	for _, e := range p.Elements {
+		if runs > 0 && absentCount[e.Name] == runs {
+			r.cur.keys = append(r.cur.keys, baseline.Line{Class: baseline.ClassMissing, Element: e.Name, Context: baseline.EveryState})
+			r.warn(true, &r.cur.missing, "missing %s [%s]", e.Name, baseline.EveryState)
 		}
 	}
 	for _, k := range p.Known {

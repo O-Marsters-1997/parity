@@ -127,6 +127,7 @@ func (m Miss) String() string {
 type Result struct {
 	Mismatches        []Mismatch
 	Missing           []Miss
+	Absent            []string // mapped elements neither side renders in this cell
 	ContextDiffs      []string // leftover instances paired across differently named contexts
 	Stale             []manifest.KnownDiff
 	UnmappedApp       []string
@@ -154,6 +155,10 @@ func Compare(state string, width int, app, prototype Snapshot, known []manifest.
 	used := map[int]bool{}
 	for _, name := range slices.Sorted(maps.Keys(names)) {
 		as, ps := instances(app, name), instances(prototype, name)
+		if len(as) == 0 && len(ps) == 0 {
+			res.Absent = append(res.Absent, name)
+			continue
+		}
 		if len(as) == 0 || len(ps) == 0 {
 			res.Missing = append(res.Missing, Miss{Element: name})
 			continue

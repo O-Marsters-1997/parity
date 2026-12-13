@@ -99,7 +99,7 @@ func TestCompare_missingAndWarnings(t *testing.T) {
 	app := compare.Snapshot{Nodes: map[string]compare.Node{"a": {Found: true}, "b": {}}, Unmapped: []compare.Candidate{{Selector: "u", Text: "t"}}, Unserved: []string{"/api/x"}}
 	prot := compare.Snapshot{Nodes: map[string]compare.Node{"a": {}, "c": {Found: true}}, Unmapped: []compare.Candidate{{Selector: "cls"}}}
 	got := compare.Compare("s", 390, app, prot, nil)
-	want := compare.Result{Missing: []compare.Miss{{Element: "a"}, {Element: "b"}, {Element: "c"}}, UnmappedApp: []string{"u"}, UnmappedPrototype: []string{"cls"}, Unserved: []string{"/api/x"}, TextShare: 1}
+	want := compare.Result{Missing: []compare.Miss{{Element: "a"}, {Element: "c"}}, Absent: []string{"b"}, UnmappedApp: []string{"u"}, UnmappedPrototype: []string{"cls"}, Unserved: []string{"/api/x"}, TextShare: 1}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("(-want +got):\n%s", diff)
 	}

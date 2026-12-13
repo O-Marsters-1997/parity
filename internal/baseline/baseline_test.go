@@ -157,6 +157,30 @@ func TestJudge_missingUnits(t *testing.T) {
 			t.Errorf("ResolvedLines = %d, Resolved = %d, want 8", len(d.ResolvedLines), d.Resolved)
 		}
 	})
+	t.Run("fewer missing units is not a new line", func(t *testing.T) {
+		fewer := glyph
+		fewer.MissingUnits = 5
+		d := judgePair([]baseline.Line{glyph}, []baseline.Line{fewer}, false)
+		if d.Verdict != baseline.VerdictProgress || len(d.AddedLines) != 0 || d.Resolved != 3 {
+			t.Errorf("Judge = %s, AddedLines = %v, Resolved = %d, want progress, none added, 3 resolved", d.Verdict, d.AddedLines, d.Resolved)
+		}
+	})
+	t.Run("more missing units is a regression", func(t *testing.T) {
+		more := glyph
+		more.MissingUnits = 9
+		if d := judgePair([]baseline.Line{glyph}, []baseline.Line{more}, false); d.Verdict != baseline.VerdictRegressed {
+			t.Errorf("Judge = %s, want regressed", d.Verdict)
+		}
+	})
+	t.Run("an every-state line stands in for the element's per-state missing lines", func(t *testing.T) {
+		every := baseline.Line{Class: baseline.ClassMissing, Element: "glyph", Context: baseline.EveryState}
+		if d := judgePair([]baseline.Line{glyph}, []baseline.Line{every}, false); d.Verdict == baseline.VerdictRegressed || len(d.AddedLines) != 0 {
+			t.Errorf("Judge = %s, AddedLines = %v, want no regression and nothing added", d.Verdict, d.AddedLines)
+		}
+		if d := judgePair(nil, []baseline.Line{every}, false); d.Verdict != baseline.VerdictRegressed {
+			t.Errorf("Judge with no earlier missing line = %s, want regressed", d.Verdict)
+		}
+	})
 	t.Run("newly measured mismatches are progress", func(t *testing.T) {
 		bare := baseline.Line{Class: baseline.ClassMissing, Element: "glyph", Context: "default@800"}
 		d := judgePair([]baseline.Line{bare}, []baseline.Line{wide("width"), wide("height")}, false)
