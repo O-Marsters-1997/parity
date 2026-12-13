@@ -35,6 +35,7 @@ const page = `<!doctype html>
 <div class="card" data-component="Card" id="card">hi</div>
 <div class="loose" data-component="Loose" id="loose">x</div>
 <div class="plain">y</div>
+<div class="loose" data-component="Hidden" style="display:none">z</div>
 <script>
   if (localStorage.getItem("theme") === "dark") document.getElementById("card").style.display = "block";
   document.getElementById("card").addEventListener("click", (e) => e.currentTarget.classList.add("open"));
@@ -259,16 +260,17 @@ b { display: block; height: 20px }
 <div style="display:grid;grid-template-rows:0fr"><div style="overflow:hidden"><b class="folded">f</b></div></div>
 <details><summary class="head">h</summary><b class="shut" style="position:absolute">s</b></details>
 <details class="anim"><summary>a</summary><b class="animated">a</b></details>
-<div style="height:40px;overflow:auto"><b class="scrolled" style="margin-top:200px">c</b></div></body>`
+<div style="height:40px;overflow:auto"><b class="scrolled" style="margin-top:200px">c</b></div>
+<div style="height:40px;overflow:hidden"><div style="height:40px;overflow:auto"><b class="panelled" style="margin-top:200px">p</b></div></div></body>`
 		if err := os.WriteFile(file, []byte(html), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		sel := map[string]string{"folded": ".folded", "shut": ".shut", "animated": ".animated", "head": ".head", "scrolled": ".scrolled"}
+		sel := map[string]string{"folded": ".folded", "shut": ".shut", "animated": ".animated", "head": ".head", "scrolled": ".scrolled", "panelled": ".panelled"}
 		got, err := c.Measure(context.Background(), browser.Target{URL: "file://" + file, Width: 800, Selectors: sel})
 		if err != nil {
 			t.Fatal(err)
 		}
-		for name, want := range map[string]bool{"folded": false, "shut": false, "animated": false, "head": true, "scrolled": true} {
+		for name, want := range map[string]bool{"folded": false, "shut": false, "animated": false, "head": true, "scrolled": true, "panelled": true} {
 			if got.Nodes[name].Found != want {
 				t.Errorf("%s Found = %v, want %v: clipped-out and closed-details content is unseen, a scroll box's is", name, got.Nodes[name].Found, want)
 			}

@@ -58,14 +58,16 @@ async (args) => {
       !insideClosedDetails(e) && !clippedOut(r, e.parentElement);
   };
   const clips = (v) => v === "hidden" || v === "clip";
-  const clippedOut = (r, el) => {
+  const scrolls = (v) => v === "auto" || v === "scroll";
+  const clippedOut = (rect, el) => {
+    let { left, right, top, bottom } = rect;
     for (let a = el; a && a !== document.body; a = a.parentElement) {
       const cs = getComputedStyle(a);
-      const x = clips(cs.overflowX), y = clips(cs.overflowY);
-      if (!x && !y) continue;
       const b = a.getBoundingClientRect();
-      if (x && (r.right <= b.left || r.left >= b.right)) return true;
-      if (y && (r.bottom <= b.top || r.top >= b.bottom)) return true;
+      if (scrolls(cs.overflowX)) ({ left, right } = b);
+      if (scrolls(cs.overflowY)) ({ top, bottom } = b);
+      if (clips(cs.overflowX) && (right <= b.left || left >= b.right)) return true;
+      if (clips(cs.overflowY) && (bottom <= b.top || top >= b.bottom)) return true;
     }
     return false;
   };
@@ -122,7 +124,7 @@ async (args) => {
   const add = (selector, e) => unmapped.push({ selector, text: e.textContent.trim() });
   if (app) {
     document.querySelectorAll("[data-component]").forEach((e) => {
-      if (!matched.has(e)) add(`[data-component="${e.getAttribute("data-component")}"]`, e);
+      if (!matched.has(e) && rendered(e)) add(`[data-component="${e.getAttribute("data-component")}"]`, e);
     });
   } else {
     const ruled = new Set();
@@ -136,7 +138,7 @@ async (args) => {
       try { walk(sheet.cssRules); } catch (e) { if (e.name !== "SecurityError") throw e; }
     }
     document.querySelectorAll("[class]").forEach((e) => {
-      if (matched.has(e)) return;
+      if (matched.has(e) || !rendered(e)) return;
       e.classList.forEach((c) => { if (ruled.has(c)) add(`.${c}`, e); });
     });
   }
