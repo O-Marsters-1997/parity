@@ -23,3 +23,7 @@ Glossary of the terms this project uses. Add an entry when a word acquires a spe
 | reason | Why one pair failed, in `--json`: `regressed`, `prototype_moved`, `environment_differs`, `no_baseline`, `data_mismatch` or `unserved`. The CI action routes on it. |
 | environment stamp | The `env` a baseline records (`native:<os>/<chromium version>` or `docker:<driver version>/amd64`). A baseline whose stamp differs from the run's gives `environment_differs`. |
 | direction | Which side of a pair changed since the last recorded sync: `in-sync`, `app-behind`, `prototype-behind` or `both`. |
+| token file | The `tokens.css` each side commits: one `:root` block of custom properties in Tailwind v4 namespaces, the only place a design value is written (ADR 0003). Avoid "theme file" (that is the emitted `@theme`). |
+| token base | The prototype's token file at `design/prototype-ref`, the last state both sides agreed. |
+| token conflict | A token both sides changed since the token base, to different values. `merge` reports it and the owner picks. |
+| literal | A colour or length written outside the token file. `tokens lint` reports it, and its baseline only shrinks. |
