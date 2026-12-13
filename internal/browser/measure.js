@@ -50,6 +50,32 @@ async (args) => {
     const r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true });
   };
+  const clips = (v) => v === "hidden" || v === "clip";
+  const clippedOut = (r, el) => {
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      const x = clips(cs.overflowX), y = clips(cs.overflowY);
+      if (!x && !y) continue;
+      const b = a.getBoundingClientRect();
+      if (x && (r.right <= b.left || r.left >= b.right)) return true;
+      if (y && (r.bottom <= b.top || r.top >= b.bottom)) return true;
+    }
+    return false;
+  };
+  const seen = (node) => {
+    const el = node.parentElement;
+    if (!el || !node.data.trim() || !el.checkVisibility({ visibilityProperty: true })) return false;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return [...range.getClientRects()].some((r) => r.width > 0 && r.height > 0 && !clippedOut(r, el));
+  };
+  const visibleText = () => {
+    const out = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (seen(n)) out.push(n.data);
+    return out.join(" ").replace(/\s+/g, " ").trim();
+  };
+
   const matched = new Set();
   const nodes = {};
   const mappedAncestors = (e) => {
@@ -107,5 +133,5 @@ async (args) => {
       e.classList.forEach((c) => { if (ruled.has(c)) add(`.${c}`, e); });
     });
   }
-  return JSON.stringify({ nodes, instances, text: document.body.innerText.trim(), unmapped: unmapped.sort((a, b) => (a.selector + "\0" + a.text < b.selector + "\0" + b.text ? -1 : 1)) });
+  return JSON.stringify({ nodes, instances, text: visibleText(), unmapped: unmapped.sort((a, b) => (a.selector + "\0" + a.text < b.selector + "\0" + b.text ? -1 : 1)) });
 }
